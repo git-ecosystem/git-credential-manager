@@ -113,6 +113,9 @@ public class LinuxSessionManager : PosixSessionManager
         // * Dev Containers [OK]
         //   Connection to a container.
         //
+        // * GitHub Codespaces [OK]
+        //   Connection to a codespace from the desktop app, which forwards ports to localhost.
+        //
         // * Dev Tunnels [Not OK - forwarded ports not accessible on the client via localhost]
         //   Connection to a remote machine over the Internet using Microsoft Dev Tunnels.
         //
@@ -137,6 +140,13 @@ public class LinuxSessionManager : PosixSessionManager
             if (Environment.Variables.ContainsKey("REMOTE_CONTAINERS"))
             {
                 Trace.WriteLine("VSCode (Dev Containers) detected - browser is available.");
+                return true;
+            }
+
+            // Codespaces do not set REMOTE_CONTAINERS, but always set CODESPACE_NAME.
+            if (Environment.Variables.ContainsKey("CODESPACE_NAME"))
+            {
+                Trace.WriteLine("VSCode (Codespaces) detected - browser is available.");
                 return true;
             }
 
