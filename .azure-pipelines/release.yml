@@ -22,6 +22,10 @@ parameters:
     type: boolean
     default: true
     displayName: 'Enable NuGet package publishing'
+  - name: 'startDevTunnel'
+    type: boolean
+    default: false
+    displayName: 'Start Dev Tunnel on failure'
 
 #
 # 1ES Pipeline Templates do not allow using a matrix strategy so we create
@@ -31,14 +35,14 @@ parameters:
   - name: windows_matrix
     type: object
     default:
-      - id: windows_x64
+      - id: win_x64
         jobName: 'Windows (x64)'
         runtime: win-x64
         pool: GitClientPME-1ESHostedPool-intel-pc
         poolArch: amd64
         image: win-x86_64-ado1es
         os: windows
-      - id: windows_arm64
+      - id: win_arm64
         jobName: 'Windows (ARM64)'
         runtime: win-arm64
         pool: GitClientPME-1ESHostedPool-arm64-pc
@@ -272,6 +276,16 @@ extends:
                       New-Item -Path "$(Build.ArtifactStagingDirectory)\_final" -ItemType Directory -Force
                       Copy-Item "$(Build.SourcesDirectory)\out\package\release\*.exe" -Destination "$(Build.ArtifactStagingDirectory)\_final"
                       Copy-Item "$(Build.SourcesDirectory)\out\package\release\*.zip" -Destination "$(Build.ArtifactStagingDirectory)\_final"
+                - ${{ if eq(parameters.startDevTunnel, true) }}:
+                  - task: PowerShell@2
+                    displayName: '[DEBUG] Start Dev Tunnel'
+                    condition: failed()
+                    inputs:
+                      targetType: 'inline'
+                      pwsh: true
+                      script: |
+                        .azure-pipelines/scripts/windows/start-devtunnel.ps1 `
+                          -TunnelName "$(Build.BuildId)_${{ dim.id }}"
 
           #
           # macOS build jobs
@@ -424,6 +438,15 @@ extends:
                       mkdir -p $(Build.ArtifactStagingDirectory)/_final
                       cp $(Build.SourcesDirectory)/out/package/release/*.pkg $(Build.ArtifactStagingDirectory)/_final
                       cp $(Build.SourcesDirectory)/out/package/release/*.tar.gz $(Build.ArtifactStagingDirectory)/_final
+                - ${{ if eq(parameters.startDevTunnel, true) }}:
+                  - task: Bash@3
+                    displayName: '[DEBUG] Start Dev Tunnel'
+                    condition: failed()
+                    inputs:
+                      targetType: 'inline'
+                      script: |
+                        .azure-pipelines/scripts/unix/start-devtunnel.sh \
+                          --tunnel-name "$(Build.BuildId)_${{ dim.id }}"
 
           #
           # Linux build jobs
@@ -509,6 +532,16 @@ extends:
                       mkdir -p $(Build.ArtifactStagingDirectory)/_final
                       cp $(Build.SourcesDirectory)/out/package/release/*.deb $(Build.ArtifactStagingDirectory)/_final
                       cp $(Build.SourcesDirectory)/out/package/release/*.tar.gz $(Build.ArtifactStagingDirectory)/_final
+                - ${{ if eq(parameters.startDevTunnel, true) }}:
+                  - task: Bash@3
+                    displayName: '[DEBUG] Start Dev Tunnel'
+                    condition: failed()
+                    inputs:
+                      targetType: 'inline'
+                      script: |
+                        uname -m
+                        .azure-pipelines/scripts/unix/start-devtunnel.sh \
+                          --tunnel-name "$(Build.BuildId)_${{ dim.id }}"
 
           #
           # .NET tool build job
@@ -611,6 +644,15 @@ extends:
                     script: |
                       mkdir -p $(Build.ArtifactStagingDirectory)/_final
                       cp $(Build.SourcesDirectory)/out/package/release/*.nupkg $(Build.ArtifactStagingDirectory)/_final
+                - ${{ if eq(parameters.startDevTunnel, true) }}:
+                  - task: Bash@3
+                    displayName: '[DEBUG] Start Dev Tunnel'
+                    condition: failed()
+                    inputs:
+                      targetType: 'inline'
+                      script: |
+                        .azure-pipelines/scripts/unix/start-devtunnel.sh \
+                          --tunnel-name "$(Build.BuildId)_dotnet_tool"
 
       - stage: release
         displayName: 'Release'
