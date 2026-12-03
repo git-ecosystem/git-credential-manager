@@ -59,6 +59,9 @@
 #define GcmVersion str(GcmVersionSimple) + "." + str(VerRevision)
 
 [Setup]
+#ifdef SIGNTOOL
+SignTool=signtool
+#endif
 AppId={#GcmAppId}
 AppName={#GcmLongName}
 AppVersion={#GcmVersion}

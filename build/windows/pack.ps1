@@ -17,7 +17,9 @@ param (
     # Path to the Inno Setup compiler (ISCC.exe). MSBuild callers pass the
     # Tools.InnoSetup package's $(InnoSetupCompiler); direct callers may omit
     # this if iscc is on PATH.
-    [string] $InnoSetup
+    [string] $InnoSetup,
+    # Optional Inno Setup signing command, including the literal $f placeholder.
+    [string] $SignTool
 )
 
 Set-StrictMode -Version Latest
@@ -70,12 +72,20 @@ New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
 function Build-Installer {
     param([Parameter(Mandatory)] [string] $InstallTarget)
 
+    if ($SignTool) {
+        Write-Information "Sign-tool is configured: $SignTool"
+        $SignToolArgs = @("/Ssigntool=$SignTool", '/DSIGNTOOL')
+    } else {
+        $SignToolArgs = @()
+    }
+
     Write-Information "Building $InstallTarget installer package..."
     & $Iscc `
         "/O$OutDir" `
         "/DPayloadDir=$BinDir" `
         "/DInstallTarget=$InstallTarget" `
         "/DRuntimeIdentifier=$Runtime" `
+        @SignToolArgs `
         $SetupIss
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Inno Setup failed for the $InstallTarget installer (ISCC exited $LASTEXITCODE)"
