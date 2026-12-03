@@ -18,6 +18,7 @@ namespace GitHub
             GitHubConstants.OAuthScopes.Repo,
             GitHubConstants.OAuthScopes.Gist,
             GitHubConstants.OAuthScopes.Workflow,
+            GitHubConstants.OAuthScopes.ReadOrg,
         };
 
         private static readonly string[] GitHubCredentialScopes =
