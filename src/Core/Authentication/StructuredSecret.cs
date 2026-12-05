@@ -58,6 +58,52 @@ namespace GitCredentialManager.Authentication
             }
         }
 
+        public class Jwt : StructuredSecret
+        {
+            protected Jwt(string secret, long? expiry) : base(secret)
+            {
+                _expiry = expiry;
+            }
+
+            private long? _expiry;
+
+            override public long? Expiry => _expiry;
+
+            override public string Type => JsonWebToken.Type;
+
+            override public bool SetProperty(string key, string val)
+            {
+                // reject expiry override
+                if (Property.IsExpiry(key))
+                    return false;
+
+                return base.SetProperty(key, val);
+            }
+
+            override public bool SetSecret(string val)
+            {
+                if (!JsonWebToken.TryCreate(val, out JsonWebToken jwt))
+                    return false;
+
+                if (!base.SetSecret(val))
+                    return false;
+
+                _expiry = jwt.Expiry;
+                return true;
+            }
+
+            public static bool TryCreate(string raw, out Jwt jwt)
+            {
+                if (JsonWebToken.TryCreate(raw, out JsonWebToken token))
+                {
+                    jwt = new Jwt(raw, token.Expiry);
+                    return true;
+                }
+                jwt = null;
+                return false;
+            }
+        }
+
         static bool TryCreate(string raw, out IStructuredSecret secret)
         {
             if (TryCreate(raw, out IMutable s))
@@ -78,7 +124,12 @@ namespace GitCredentialManager.Authentication
             if (lines.Length > 1 && password.Length > 0 && password[^1] == '\r')
                 password = password[..^1];
 
-            if (lines.Length > 1)
+            // JsonWebTokens provide expiry as inline data
+            if (Jwt.TryCreate(password, out Jwt jwt))
+            {
+                secret = jwt;
+            }
+            else if (lines.Length > 1)
             {
                 secret = new StructuredSecret(password);
             }
