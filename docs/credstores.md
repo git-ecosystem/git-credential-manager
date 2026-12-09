@@ -157,7 +157,7 @@ stored in your file system. The file structure is compatible with the popular
 variable `PASSWORD_STORE_DIR`.
 
 Before you can use this credential store, it must be initialized by the `pass`
-utility, which in-turn requires a valid GPG key pair. To initalize the store,
+utility, which in-turn requires a valid GPG key pair. To initialize the store,
 run:
 
 ```shell
