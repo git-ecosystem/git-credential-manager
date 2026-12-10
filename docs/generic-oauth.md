@@ -124,7 +124,7 @@ Example Git remote with username: `https://username@example.com/repo.git`.
 In order to use special characters you need to URL encode the values; for
 example `@` becomes `%40`.
 
-By default GCM uses the value `OAUTH-USER` unless specified in the remote URL,
+By default GCM uses the value `OAUTH_USER` unless specified in the remote URL,
 or overridden using the `credential.<HOST>.oauthDefaultUserName` configuration.
 
 #### Include client authentication in headers
