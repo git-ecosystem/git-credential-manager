@@ -1,7 +1,34 @@
 using System;
+using System.Runtime.InteropServices;
 
 namespace GitCredentialManager.Interop.MacOS.Native
 {
+    public static class Termios
+    {
+        [DllImport("libc", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        public static extern int tcgetattr(int fd, out TermiosAttributes termios);
+
+        [DllImport("libc", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        public static extern int tcsetattr(int fd, SetActionFlags optActions, ref TermiosAttributes termios);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TermiosAttributes
+    {
+        // macOS has an array of 20 elements
+        private const int NCCS = 20;
+
+        // macOS uses unsigned 64-bit sized flags
+        public InputFlags c_iflag;
+        public OutputFlags c_oflag;
+        public ControlFlags c_cflag;
+        public LocalFlags c_lflag;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = NCCS)]
+        public byte[] c_cc;
+        public ulong c_ispeed;
+        public ulong c_ospeed;
+    }
+
     // Darwin termios flags and layout reference:
     // https://github.com/apple-oss-distributions/xnu/blob/a5e7219620fa69943647714baaf632196f37249e/bsd/sys/termios.h
     [Flags]

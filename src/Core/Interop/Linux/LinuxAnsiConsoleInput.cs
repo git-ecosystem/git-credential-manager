@@ -7,7 +7,7 @@ namespace GitCredentialManager.Interop.Linux;
 
 /// <summary>
 /// Linux-specific <see cref="PosixAnsiConsoleInput"/> — supplies the raw-mode
-/// termios manipulation against Linux's <see cref="termios_Linux"/> struct.
+/// termios manipulation against Linux's <see cref="TermiosAttributes"/> struct.
 /// </summary>
 public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
 {
@@ -19,14 +19,14 @@ public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
     private sealed class RawModeContext : IDisposable
     {
         private readonly int _fd;
-        private termios_Linux _original;
+        private TermiosAttributes _original;
         private bool _isDisposed;
 
         public RawModeContext(SafeFileHandle fd)
         {
             _fd = fd.DangerousGetHandle().ToInt32();
 
-            if (Termios_Linux.tcgetattr(_fd, out termios_Linux t) != 0)
+            if (Termios.tcgetattr(_fd, out TermiosAttributes t) != 0)
             {
                 throw new System.IO.IOException("Failed to read initial terminal settings.");
             }
@@ -47,7 +47,7 @@ public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
             // hanging the next read.
             t.c_lflag &= ~(LocalFlags.ECHO | LocalFlags.ICANON | LocalFlags.ISIG);
 
-            if (Termios_Linux.tcsetattr(_fd, SetActionFlags.TCSANOW, ref t) != 0)
+            if (Termios.tcsetattr(_fd, SetActionFlags.TCSANOW, ref t) != 0)
             {
                 throw new System.IO.IOException("Failed to enter raw terminal mode.");
             }
@@ -56,7 +56,7 @@ public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
         public void Dispose()
         {
             if (_isDisposed) return;
-            Termios_Linux.tcsetattr(_fd, SetActionFlags.TCSANOW, ref _original);
+            Termios.tcsetattr(_fd, SetActionFlags.TCSANOW, ref _original);
             _isDisposed = true;
         }
     }
