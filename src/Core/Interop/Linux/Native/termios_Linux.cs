@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
-using GitCredentialManager.Interop.Posix.Native;
+// TODO: remove once linux specific ones exist
+using GitCredentialManager.Interop.MacOS.Native;
 
 namespace GitCredentialManager.Interop.Linux.Native
 {

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using GitCredentialManager.Interop.Posix.Native;
 
 namespace GitCredentialManager.Interop.MacOS.Native
 {

@@ -1,6 +1,6 @@
 using System;
 
-namespace GitCredentialManager.Interop.Posix.Native
+namespace GitCredentialManager.Interop.MacOS.Native
 {
     [Flags]
     public enum SetActionFlags

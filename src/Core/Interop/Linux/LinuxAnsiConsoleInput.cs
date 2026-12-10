@@ -1,7 +1,8 @@
 using System;
 using GitCredentialManager.Interop.Linux.Native;
+// TODO: remove once linux specific ones exist
+using GitCredentialManager.Interop.MacOS.Native;
 using GitCredentialManager.Interop.Posix;
-using GitCredentialManager.Interop.Posix.Native;
 using Microsoft.Win32.SafeHandles;
 
 namespace GitCredentialManager.Interop.Linux;
