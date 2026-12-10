@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
@@ -377,18 +378,6 @@ namespace Atlassian.Bitbucket
                 $"Failed to resolve username. HTTP: {result.StatusCode}");
         }
 
-        private async Task<string> ResolveBasicAuthUserNameAsync(GitRequest request, string username, string password)
-        {
-            RestApiResult<IUserInfo> result = await _restApiRegistry.Get(request).GetUserInformationAsync(username, password, isBearerToken: false);
-            if (result.Succeeded)
-            {
-                return result.Response.UserName;
-            }
-
-            throw new Exception(
-                $"Failed to resolve username. HTTP: {result.StatusCode}");
-        }
-
         private async Task<bool> ValidateCredentialsWork(GitRequest request, ICredential credentials, AuthenticationModes authModes)
         {
             if (_context.Settings.TryGetSetting(
@@ -434,9 +423,24 @@ namespace Atlassian.Bitbucket
             {
                 try
                 {
-                    await ResolveBasicAuthUserNameAsync(request, credentials.Account, credentials.Password);
-                    _context.Trace.WriteLine("Validated existing credentials using BasicAuth");
-                    return true;
+                    RestApiResult<IUserInfo> result = await _restApiRegistry.Get(request)
+                        .GetUserInformationAsync(credentials.Account, credentials.Password, isBearerToken: false);
+                    if (result.Succeeded)
+                    {
+                        _context.Trace.WriteLine("Validated existing credentials using BasicAuth");
+                        return true;
+                    }
+
+                    // Bitbucket Cloud's REST API rejects API tokens and access tokens sent with the username Git uses,
+                    // so this 401 doesn't mean Git will reject them. Keep them unless they're OAuth credentials.
+                    if (result.StatusCode == HttpStatusCode.Unauthorized && BitbucketHelper.IsBitbucketOrg(request) &&
+                        GetCredential(GetRefreshTokenServiceName(request.GetRemoteUri()), credentials.Account) is null)
+                    {
+                        _context.Trace.WriteLine("Keeping existing credentials that Bitbucket Cloud's REST API can't validate");
+                        return true;
+                    }
+
+                    throw new Exception($"Failed to resolve username. HTTP: {result.StatusCode}");
                 }
                 catch (Exception ex)
                 {
