@@ -2,6 +2,8 @@ using System;
 
 namespace GitCredentialManager.Interop.MacOS.Native
 {
+    // Darwin termios flags and layout reference:
+    // https://github.com/apple-oss-distributions/xnu/blob/a5e7219620fa69943647714baaf632196f37249e/bsd/sys/termios.h
     [Flags]
     public enum SetActionFlags
     {
@@ -22,7 +24,7 @@ namespace GitCredentialManager.Interop.MacOS.Native
     }
 
     [Flags]
-    public enum InputFlags : uint
+    public enum InputFlags : ulong
     {
         IGNBRK  = 0x00000001, // ignore BREAK condition
         BRKINT  = 0x00000002, // map BREAK to SIGINTR
@@ -41,7 +43,7 @@ namespace GitCredentialManager.Interop.MacOS.Native
     }
 
     [Flags]
-    public enum OutputFlags : uint
+    public enum OutputFlags : ulong
     {
         OPOST  = 0x00000001, // enable following output processing
         ONLCR  = 0x00000002, // map NL to CR-NL (ala CRMOD)
@@ -61,7 +63,7 @@ namespace GitCredentialManager.Interop.MacOS.Native
     }
 
     [Flags]
-    public enum ControlFlags : uint
+    public enum ControlFlags : ulong
     {
         CIGNORE    = 0x00000001, // ignore control flags
         CSIZE      = 0x00000300, // character size mask
@@ -85,7 +87,7 @@ namespace GitCredentialManager.Interop.MacOS.Native
     }
 
     [Flags]
-    public enum LocalFlags : uint
+    public enum LocalFlags : ulong
     {
         ECHOKE     = 0x00000001, // visual erase for line kill
         ECHOE      = 0x00000002, // visually erase chars
