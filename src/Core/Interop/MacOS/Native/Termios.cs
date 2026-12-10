@@ -1,7 +1,36 @@
 using System;
+using System.Runtime.InteropServices;
 
-namespace GitCredentialManager.Interop.Posix.Native
+namespace GitCredentialManager.Interop.MacOS.Native
 {
+    public static class Termios
+    {
+        [DllImport("libc", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        public static extern int tcgetattr(int fd, out TermiosAttributes termios);
+
+        [DllImport("libc", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+        public static extern int tcsetattr(int fd, SetActionFlags optActions, ref TermiosAttributes termios);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TermiosAttributes
+    {
+        // macOS has an array of 20 elements
+        private const int NCCS = 20;
+
+        // macOS uses unsigned 64-bit sized flags
+        public InputFlags c_iflag;
+        public OutputFlags c_oflag;
+        public ControlFlags c_cflag;
+        public LocalFlags c_lflag;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = NCCS)]
+        public byte[] c_cc;
+        public ulong c_ispeed;
+        public ulong c_ospeed;
+    }
+
+    // Darwin termios flags and layout reference:
+    // https://github.com/apple-oss-distributions/xnu/blob/a5e7219620fa69943647714baaf632196f37249e/bsd/sys/termios.h
     [Flags]
     public enum SetActionFlags
     {
@@ -22,7 +51,7 @@ namespace GitCredentialManager.Interop.Posix.Native
     }
 
     [Flags]
-    public enum InputFlags : uint
+    public enum InputFlags : ulong
     {
         IGNBRK  = 0x00000001, // ignore BREAK condition
         BRKINT  = 0x00000002, // map BREAK to SIGINTR
@@ -41,7 +70,7 @@ namespace GitCredentialManager.Interop.Posix.Native
     }
 
     [Flags]
-    public enum OutputFlags : uint
+    public enum OutputFlags : ulong
     {
         OPOST  = 0x00000001, // enable following output processing
         ONLCR  = 0x00000002, // map NL to CR-NL (ala CRMOD)
@@ -61,7 +90,7 @@ namespace GitCredentialManager.Interop.Posix.Native
     }
 
     [Flags]
-    public enum ControlFlags : uint
+    public enum ControlFlags : ulong
     {
         CIGNORE    = 0x00000001, // ignore control flags
         CSIZE      = 0x00000300, // character size mask
@@ -85,7 +114,7 @@ namespace GitCredentialManager.Interop.Posix.Native
     }
 
     [Flags]
-    public enum LocalFlags : uint
+    public enum LocalFlags : ulong
     {
         ECHOKE     = 0x00000001, // visual erase for line kill
         ECHOE      = 0x00000002, // visually erase chars
