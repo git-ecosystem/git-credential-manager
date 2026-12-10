@@ -55,7 +55,7 @@ Value|Description
 You can obtain the `[guid]` from the Azure Portal or by using the Azure CLI
 to inspect the Managed Identity or resource.
 
-** Note there is an open issue that prevents successfull authentication when
+** Note there is an open issue that prevents successful authentication when
 using these formats: https://github.com/git-ecosystem/git-credential-manager/issues/1570
 
 ## Service Principals

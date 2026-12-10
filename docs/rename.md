@@ -7,7 +7,7 @@ project in its own [organization][gcm-org].
 
 ![Git Credential Manager Core renamed](img/gcmcore-rename.png)
 
-At the time, the actual exectuable name was not updated and continued to be
+At the time, the actual executable name was not updated and continued to be
 `git-credential-manager-core`. As of [2.0.877][rename-ver], the executable has
 been renamed to `git-credential-manager`, matching the new project name.
 
