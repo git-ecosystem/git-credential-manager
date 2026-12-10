@@ -352,6 +352,25 @@ namespace GitCredentialManager.Tests
         }
 
         [Fact]
+        public async Task HostProviderRegistry_GetProvider_Auto_LogsProbeTimeoutInMilliseconds()
+        {
+            var traceMock = new Mock<ITrace>();
+            var context = new TestCommandContext { Trace = traceMock.Object };
+            context.Settings.AutoDetectProviderTimeout = 1500;
+            using var registry = new HostProviderRegistry(context);
+            GitRequest request = CreateRequest(new Uri("https://example.com"));
+
+            var providerMock = new Mock<IHostProvider>();
+            providerMock.Setup(x => x.IsSupported(request)).Returns(true);
+            registry.Register(providerMock.Object, HostProviderPriority.Normal);
+
+            await registry.GetProviderAsync(request);
+
+            traceMock.Verify(x => x.WriteLine("Auto-detect probe timeout is 1500 ms.",
+                It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [Fact]
         public async Task HostProviderRegistry_GetProvider_Auto_NetworkProbe_ReturnsSupportedProvider()
         {
             var context = new TestCommandContext();
