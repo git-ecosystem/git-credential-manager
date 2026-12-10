@@ -1,9 +1,11 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using GitCredentialManager.Interop.Posix.Native;
 using GitCredentialManager.Tty;
+using Microsoft.Win32.SafeHandles;
 using Spectre.Console;
 
 namespace GitCredentialManager.Interop.Posix;
@@ -71,7 +73,8 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
     private static readonly byte[] ShowCursorAndNewline = { 0x1B, (byte)'[', (byte)'?', (byte)'2', (byte)'5', (byte)'h', (byte)'\n' };
 
     private readonly object _rawModeLock = new();
-    private readonly PosixFileDescriptor _fd;
+    private readonly SafeFileHandle _handle;
+    private readonly Stream _stream;
     private readonly PosixSignalRegistration[] _signalRegistrations;
 
     // Raw mode is reference-counted: every keystroke read and every interactive
@@ -87,12 +90,18 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
     {
         PlatformUtils.EnsurePosix();
 
-        _fd = new PosixFileDescriptor(TtyDeviceName, OpenFlags.O_RDWR);
-        if (_fd.IsInvalid)
+        int fd = Fcntl.open(TtyDeviceName, OpenFlags.O_RDWR);
+        if (fd == -1)
         {
-            _fd.Dispose();
-            throw new System.IO.IOException($"Failed to open {TtyDeviceName} for reading.");
+            throw new IOException($"Failed to open {TtyDeviceName} for reading/writing.");
         }
+
+        _handle = new SafeFileHandle(new IntPtr(fd), ownsHandle: true);
+
+        // Stream wraps the SafeFileHandle and will close it on disposal.
+        // Do not buffer the stream (set size to 1) so we can read/write one byte at a time
+        // and not worry about issues with signals interrupting buffered reads/writes.
+        _stream = new FileStream(_handle, FileAccess.ReadWrite, bufferSize: 1);
 
         // The terminal is left in its normal (cooked) mode except during an
         // active keystroke read (see ReadKey). That is what keeps Ctrl+C working
@@ -125,7 +134,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
     /// generation) and return a disposable that restores the original termios
     /// state when disposed.
     /// </summary>
-    protected abstract IDisposable EnterRawMode(PosixFileDescriptor fd);
+    protected abstract IDisposable EnterRawMode(SafeFileHandle fd);
 
     private void AcquireRawMode()
     {
@@ -133,7 +142,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
         {
             if (_rawDepth++ == 0)
             {
-                _rawMode = EnterRawMode(_fd);
+                _rawMode = EnterRawMode(_handle);
             }
         }
     }
@@ -185,7 +194,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
             _rawDepth = 0;
             try
             {
-                _fd.Write(ShowCursorAndNewline, ShowCursorAndNewline.Length);
+                _stream.Write(ShowCursorAndNewline);
             }
             catch
             {
@@ -210,7 +219,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
         // in 'revents' regardless of whether data is available, which makes a
         // poll-based readiness check useless on /dev/tty.
         // select(2) works correctly on ttys on both macOS and Linux.
-        return Select.WaitReadable(_fd, timeoutMs: 0);
+        return Select.WaitReadable(_handle, timeoutMs: 0);
     }
 
     public ConsoleKeyInfo? ReadKey(bool intercept)
@@ -247,7 +256,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
     private int ReadOneBlocking()
     {
         byte[] buf = new byte[1];
-        int n = _fd.Read(buf, 1);
+        int n = _stream.Read(buf);
         if (n != 1)
         {
             return -1;
@@ -265,7 +274,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
         // select(2), not poll(2): macOS poll() returns POLLNVAL immediately on a
         // tty rather than honouring the timeout, which would make a bare Escape
         // (no trailing bytes) fall through to a blocking read that never returns.
-        if (!Select.WaitReadable(_fd, EscapeDisambiguationTimeoutMs))
+        if (!Select.WaitReadable(_handle, EscapeDisambiguationTimeoutMs))
         {
             return -1;
         }
@@ -287,7 +296,7 @@ public abstract class PosixAnsiConsoleInput : DisposableObject, IAnsiConsoleInpu
             _rawMode = null;
             _rawDepth = 0;
         }
-        _fd?.Dispose();
+        _stream.Dispose();
         base.ReleaseManagedResources();
     }
 }

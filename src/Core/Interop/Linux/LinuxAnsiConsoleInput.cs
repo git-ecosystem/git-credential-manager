@@ -2,6 +2,7 @@ using System;
 using GitCredentialManager.Interop.Linux.Native;
 using GitCredentialManager.Interop.Posix;
 using GitCredentialManager.Interop.Posix.Native;
+using Microsoft.Win32.SafeHandles;
 
 namespace GitCredentialManager.Interop.Linux;
 
@@ -11,9 +12,7 @@ namespace GitCredentialManager.Interop.Linux;
 /// </summary>
 public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
 {
-    public LinuxAnsiConsoleInput() { }
-
-    protected override IDisposable EnterRawMode(PosixFileDescriptor fd)
+    protected override IDisposable EnterRawMode(SafeFileHandle fd)
     {
         return new RawModeContext(fd);
     }
@@ -24,9 +23,9 @@ public sealed class LinuxAnsiConsoleInput : PosixAnsiConsoleInput
         private termios_Linux _original;
         private bool _isDisposed;
 
-        public RawModeContext(int fd)
+        public RawModeContext(SafeFileHandle fd)
         {
-            _fd = fd;
+            _fd = fd.DangerousGetHandle().ToInt32();
 
             if (Termios_Linux.tcgetattr(_fd, out termios_Linux t) != 0)
             {

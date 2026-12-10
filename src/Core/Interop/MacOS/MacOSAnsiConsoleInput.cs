@@ -2,6 +2,7 @@ using System;
 using GitCredentialManager.Interop.MacOS.Native;
 using GitCredentialManager.Interop.Posix;
 using GitCredentialManager.Interop.Posix.Native;
+using Microsoft.Win32.SafeHandles;
 
 namespace GitCredentialManager.Interop.MacOS;
 
@@ -11,9 +12,7 @@ namespace GitCredentialManager.Interop.MacOS;
 /// </summary>
 public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
 {
-    public MacOSAnsiConsoleInput() { }
-
-    protected override IDisposable EnterRawMode(PosixFileDescriptor fd)
+    protected override IDisposable EnterRawMode(SafeFileHandle fd)
     {
         return new RawModeContext(fd);
     }
@@ -24,9 +23,9 @@ public sealed class MacOSAnsiConsoleInput : PosixAnsiConsoleInput
         private termios_MacOS _original;
         private bool _isDisposed;
 
-        public RawModeContext(int fd)
+        public RawModeContext(SafeFileHandle fd)
         {
-            _fd = fd;
+            _fd = fd.DangerousGetHandle().ToInt32();
 
             if (Termios_MacOS.tcgetattr(_fd, out termios_MacOS t) != 0)
             {

@@ -20,7 +20,6 @@ public sealed class PosixAnsiConsoleOutput : IAnsiConsoleOutput, IDisposable
 {
     private const string TtyDeviceName = "/dev/tty";
 
-    private readonly int _fd;
     private readonly SafeFileHandle _handle;
     private readonly StreamWriter _writer;
 
@@ -28,13 +27,13 @@ public sealed class PosixAnsiConsoleOutput : IAnsiConsoleOutput, IDisposable
     {
         PlatformUtils.EnsurePosix();
 
-        _fd = Fcntl.open(TtyDeviceName, OpenFlags.O_WRONLY);
-        if (_fd == -1)
+        int fd = Fcntl.open(TtyDeviceName, OpenFlags.O_WRONLY);
+        if (fd == -1)
         {
             throw new IOException($"Failed to open {TtyDeviceName} for writing.");
         }
 
-        _handle = new SafeFileHandle(new IntPtr(_fd), ownsHandle: true);
+        _handle = new SafeFileHandle(new IntPtr(fd), ownsHandle: true);
 
         // Stream wraps the SafeFileHandle and will close it on disposal.
         var stream = new FileStream(_handle, FileAccess.Write);
