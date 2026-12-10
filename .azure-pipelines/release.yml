@@ -221,44 +221,42 @@ extends:
                       $inno = & "$(Build.SourcesDirectory)\.azure-pipelines\scripts\windows\download-innosetup.ps1" -OutputPath "$(Agent.TempDirectory)\innosetup"
                       Write-Host "Resolved Inno Setup $($inno.Version): $($inno.Path)"
                       Write-Host "##vso[task.setvariable variable=innoSetupCompiler]$($inno.Path)"
-                # Build the installer packages (.exe) from the signed payload
+                # Setup script-based ESRP code signing for Windows (sets
+                # ESRP_TOOL, ESRP_AUTH) before building the installer.
+                # Inno Setup can invoke ESRP via the esrpsign.ps1 script
+                # for signing the installer and uninstaller executables.
+                - ${{ if eq(parameters.esrp, true) }}:
+                  - template: .azure-pipelines/esrp/windows/setup.yml@self
+                    parameters:
+                      serviceConnectionName: $(esrpAppConnectionName)
+                      esrpClientId: $(esrpClientId)
+                      keyVaultName: $(esrpKeyVaultName)
+                      signCertName: $(esrpSignReqCertName)
                 - task: PowerShell@2
                   displayName: 'Build installers'
+                  env:
+                    ${{ if eq(parameters.esrp, true) }}:
+                      ESRP_TOOL: $(ESRP_TOOL)
+                      ESRP_AUTH: $(ESRP_AUTH)
+                      ESRP_KEYCODE: CP-230012
+                      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
                   inputs:
                     pwsh: true
-                    targetType: filePath
-                    filePath: '.\build\windows\pack.ps1'
-                    arguments: -Configuration release -Runtime ${{ dim.runtime }} -InnoSetup "$(innoSetupCompiler)"
-                # Sign the installer executables
-                - ${{ if eq(parameters.esrp, true) }}:
-                  - template: .azure-pipelines/esrp/sign.yml@self
-                    parameters:
-                      displayName: 'Sign installers'
-                      folderPath: '$(Build.SourcesDirectory)\out\package\release'
-                      pattern: '**/*.exe'
-                      inlineOperation: |
-                        [
-                          {
-                            "KeyCode": "CP-230012",
-                            "OperationCode": "SigntoolSign",
-                            "ToolName": "sign",
-                            "ToolVersion": "1.0",
-                            "Parameters": {
-                              "OpusName": "Microsoft",
-                              "OpusInfo": "https://www.microsoft.com",
-                              "FileDigest": "/fd SHA256",
-                              "PageHash": "/NPH",
-                              "TimeStamp": "/tr \"http://rfc3161.gtm.corp.microsoft.com/TSS/HttpTspServer\" /td sha256"
-                            }
-                          },
-                          {
-                            "KeyCode": "CP-230012",
-                            "OperationCode": "SigntoolVerify",
-                            "ToolName": "sign",
-                            "ToolVersion": "1.0",
-                            "Parameters": {}
-                          }
-                        ]
+                    targetType: inline
+                    script: |
+                      $packArgs = @{
+                        Configuration = 'release'
+                        Runtime = '${{ dim.runtime }}'
+                        InnoSetup = '$(innoSetupCompiler)'
+                      }
+
+                      # Setup sign tool if ESRP signing is enabled
+                      if ('${{ parameters.esrp }}' -eq 'true') {
+                        $script = Join-Path $env:BUILD_SOURCESDIRECTORY '.azure-pipelines' 'esrp' 'windows' 'esrpsign.ps1'
+                        $packArgs.SignTool = 'pwsh -NoProfile -NonInteractive -File $q{0}$q $f' -f $script
+                      }
+
+                      & .\build\windows\pack.ps1 @packArgs
                 # Archive the signed payload (.zip) alongside the installers
                 - task: PowerShell@2
                   displayName: 'Archive payload'
