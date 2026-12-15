@@ -149,7 +149,7 @@ namespace GitCredentialManager
 
         public bool IsLoaded => _entries != null;
 
-        public void Load(string data, ITrace trace)
+        public void Load(string data, ITrace trace, GitConfigurationType type = GitConfigurationType.Raw)
         {
             lock (_lock)
             {
@@ -181,35 +181,52 @@ namespace GitCredentialManager
                     // Skip the NUL terminator
                     i++;
 
-                    // Read key (newline terminated)
-                    while (i < data.Length && data[i] != '\n')
+                    // Read key (newline terminated, or NUL terminated for valueless boolean keys)
+                    while (i < data.Length && data[i] != '\n' && data[i] != '\0')
                     {
                         key.Append(data[i++]);
                     }
 
                     if (i >= data.Length)
                     {
-                        trace.WriteLine("Invalid Git configuration output. Expected newline terminator (\\n) after key.");
+                        trace.WriteLine("Invalid Git configuration output. Expected newline (\\n) or null (\\0) terminator after key.");
                         break;
                     }
 
-                    // Skip the newline terminator
-                    i++;
-
-                    // Read value (NUL terminated)
-                    while (i < data.Length && data[i] != '\0')
+                    if (data[i] == '\0')
                     {
-                        value.Append(data[i++]);
+                        // Valueless key (shorthand for boolean true in git-config); skip the NUL terminator
+                        i++;
+                        if (type == GitConfigurationType.Bool)
+                        {
+                            value.Append("true");
+                        }
                     }
-
-                    if (i >= data.Length)
+                    else
                     {
-                        trace.WriteLine("Invalid Git configuration output. Expected null terminator (\\0) after value.");
-                        break;
-                    }
+                        // Skip the newline terminator
+                        i++;
 
-                    // Skip the NUL terminator
-                    i++;
+                        // Read value (NUL terminated)
+                        while (i < data.Length && data[i] != '\0')
+                        {
+                            value.Append(data[i++]);
+                        }
+
+                        if (i >= data.Length)
+                        {
+                            trace.WriteLine("Invalid Git configuration output. Expected null terminator (\\0) after value.");
+                            break;
+                        }
+
+                        // Skip the NUL terminator
+                        i++;
+
+                        if (type == GitConfigurationType.Bool && value.Length == 0)
+                        {
+                            value.Append("false");
+                        }
+                    }
 
                     string keyStr = key.ToString();
                     var entry = new ConfigCacheEntry(scope.ToString(), value.ToString());
@@ -453,7 +470,7 @@ namespace GitCredentialManager
                 switch (git.ExitCode)
                 {
                     case 0: // OK
-                        cache.Load(data, _trace);
+                        cache.Load(data, _trace, type);
                         break;
                     default:
                         _trace.WriteLine($"Failed to load config cache (exit={git.ExitCode})");
@@ -519,35 +536,43 @@ namespace GitCredentialManager
                     name.Clear();
                     value.Clear();
 
-                    // Read key name (LF terminated)
-                    while (i < data.Length && data[i] != '\n')
+                    // Read key name (LF terminated, or NUL terminated for valueless boolean keys)
+                    while (i < data.Length && data[i] != '\n' && data[i] != '\0')
                     {
                         name.Append(data[i++]);
                     }
 
                     if (i >= data.Length)
                     {
-                        _trace.WriteLine("Invalid Git configuration output. Expected newline terminator (\\n) after key.");
+                        _trace.WriteLine("Invalid Git configuration output. Expected newline (\\n) or null (\\0) terminator after key.");
                         break;
                     }
 
-                    // Skip the LF terminator
-                    i++;
-
-                    // Read value (null terminated)
-                    while (i < data.Length && data[i] != '\0')
+                    if (data[i] == '\0')
                     {
-                        value.Append(data[i++]);
+                        // Valueless key (shorthand for boolean true in git-config); skip the NUL terminator
+                        i++;
                     }
-
-                    if (i >= data.Length)
+                    else
                     {
-                        _trace.WriteLine("Invalid Git configuration output. Expected null terminator (\\0) after value.");
-                        break;
-                    }
+                        // Skip the LF terminator
+                        i++;
 
-                    // Skip the null terminator
-                    i++;
+                        // Read value (null terminated)
+                        while (i < data.Length && data[i] != '\0')
+                        {
+                            value.Append(data[i++]);
+                        }
+
+                        if (i >= data.Length)
+                        {
+                            _trace.WriteLine("Invalid Git configuration output. Expected null terminator (\\0) after value.");
+                            break;
+                        }
+
+                        // Skip the null terminator
+                        i++;
+                    }
 
                     var entry = new GitConfigurationEntry(name.ToString(), value.ToString());
 

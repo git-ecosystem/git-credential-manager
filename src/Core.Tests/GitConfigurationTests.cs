@@ -671,5 +671,33 @@ namespace GitCredentialManager.Tests
                 System.Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", gitGlobal);
             }
         }
+
+        [Fact]
+        public void GitConfiguration_ValuelessBooleanKey_ParsesCorrectly()
+        {
+            string repoPath = CreateRepository(out string workDirPath);
+            string localConfig = System.IO.Path.Combine(repoPath, "config");
+            System.IO.File.AppendAllText(localConfig, "\n[grep]\n\textendedregexp\n\tempty =\n[user]\n\tname = tester\n");
+
+            string gitPath = GetGitPath();
+            var trace = new NullTrace();
+            var processManager = new TestProcessManager();
+
+            var git = new GitProcess(trace, processManager, gitPath, repoPath);
+            IGitConfiguration config = git.GetConfiguration();
+
+            Assert.True(config.TryGet(GitConfigurationLevel.Local, GitConfigurationType.Bool, "grep.extendedregexp", out string boolVal));
+            Assert.Equal("true", boolVal);
+
+            Assert.True(config.TryGet(GitConfigurationLevel.Local, GitConfigurationType.Bool, "grep.empty", out string emptyBoolVal));
+            Assert.Equal("false", emptyBoolVal);
+
+            Assert.True(config.TryGet(GitConfigurationLevel.Local, GitConfigurationType.Raw, "grep.extendedregexp", out string rawVal));
+            Assert.Equal(string.Empty, rawVal);
+
+            // Subsequent entries must not be corrupted by valueless keys
+            Assert.True(config.TryGet(GitConfigurationLevel.Local, GitConfigurationType.Raw, "user.name", out string userName));
+            Assert.Equal("tester", userName);
+        }
     }
 }
