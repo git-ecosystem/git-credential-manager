@@ -5,6 +5,8 @@ namespace GitCredentialManager.Commands
 {
     public abstract class ConfigurationCommandBase : Command
     {
+        private readonly Option<bool> _systemOpt;
+
         protected ConfigurationCommandBase(ICommandContext context, string name, string description, IConfigurationService configurationService)
             : base(name, description)
         {
@@ -14,18 +16,22 @@ namespace GitCredentialManager.Commands
             Context = context;
             ConfigurationService = configurationService;
 
-            var system = new Option<bool>("--system", "Modify the system-wide Git configuration instead of the current user");
-            AddOption(system);
+            _systemOpt = new Option<bool>("--system")
+            {
+                Description = "Modify the system-wide Git configuration instead of the current user"
+            };
+            Add(_systemOpt);
 
-            this.SetHandler(ExecuteAsync, system);
+            SetAction(ExecuteAsync);
         }
 
         protected ICommandContext Context { get; }
 
         protected IConfigurationService ConfigurationService { get; }
 
-        internal async Task ExecuteAsync(bool system)
+        private async Task ExecuteAsync(ParseResult pr)
         {
+            bool system = pr.GetValue(_systemOpt);
             var target = system
                 ? ConfigurationTarget.System
                 : ConfigurationTarget.User;

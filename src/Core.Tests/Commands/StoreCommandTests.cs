@@ -33,11 +33,13 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new StoreCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
 
             providerMock.Verify(
                 x => x.StoreCredentialAsync(It.Is<GitRequest>(y => AreRequestsEquivalent(expectedInput, y))),
                 Times.Once);
+
+            Assert.Equal(0, result);
         }
 
         bool AreRequestsEquivalent(GitRequest a, GitRequest b)

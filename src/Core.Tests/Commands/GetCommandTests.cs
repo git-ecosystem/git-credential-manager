@@ -38,7 +38,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             IDictionary<string, string> actualStdOutDict = ParseDictionary(context.Streams.Out);
 
@@ -63,7 +64,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -91,7 +93,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             IDictionary<string, string> actualStdOutDict = ParseDictionary(context.Streams.Out);
 
@@ -117,7 +120,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -141,7 +145,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString();
 
@@ -166,7 +171,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -190,7 +196,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -215,7 +222,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -241,7 +249,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString();
 
@@ -262,7 +271,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -285,7 +295,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString();
 
@@ -311,7 +322,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -344,7 +356,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string[] actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n").Split('\n');
 
@@ -372,7 +385,8 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new GetCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
 
             string[] actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n").Split('\n');
 

@@ -8,23 +8,40 @@ namespace GitCredentialManager.UI.Commands
 {
     public abstract class DeviceCodeCommand : HelperCommand
     {
+        private readonly Option<string> _codeOpt;
+        private readonly Option<string> _urlOpt;
+        private readonly Option<bool> _noLogoOpt;
+
         protected DeviceCodeCommand(ICommandContext context)
             : base(context, "device", "Show device code prompt.")
         {
-            var code = new Option<string>("--code", "User code.");
-            AddOption(code);
+            _codeOpt = new Option<string>("--code")
+            {
+                Description = "User code."
+            };
+            Add(_codeOpt);
 
-            var url =new Option<string>("--url", "Verification URL.");
-            AddOption(url);
+            _urlOpt = new Option<string>("--url")
+            {
+                Description = "Verification URL."
+            };
+            Add(_urlOpt);
 
-            var noLogo = new Option<bool>("--no-logo", "Hide the Git Credential Manager logo and logotype.");
-            AddOption(noLogo);
+            _noLogoOpt = new Option<bool>("--no-logo")
+            {
+                Description = "Hide the Git Credential Manager logo and logotype."
+            };
+            Add(_noLogoOpt);
 
-            this.SetHandler(ExecuteAsync, code, url, noLogo);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(string code, string url, bool noLogo)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            string code = pr.GetValue(_codeOpt);
+            string url = pr.GetValue(_urlOpt);
+            bool noLogo = pr.GetValue(_noLogoOpt);
+
             var viewModel = new DeviceCodeViewModel(Context.SessionManager)
             {
                 UserCode = code,

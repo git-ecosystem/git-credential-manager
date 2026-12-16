@@ -11,13 +11,14 @@ namespace GitCredentialManager.Commands
         public StoreCommand(ICommandContext context, IHostProviderRegistry hostProviderRegistry)
             : base(context, "store", "[Git] Store a credential", hostProviderRegistry)
         {
-            IsHidden = true;
+            Hidden = true;
         }
 
-        protected override async Task ExecuteInternalAsync(GitRequest request, IHostProvider provider)
+        protected override async Task<int> ExecuteInternalAsync(GitRequest request, IHostProvider provider)
         {
             using var _ = Trace2.StartRegion("git_cmd_store", "provider_store");
             await provider.StoreCredentialAsync(request);
+            return 0;
         }
 
         protected override void EnsureMinimumRequest(GitRequest request)

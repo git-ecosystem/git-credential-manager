@@ -40,10 +40,12 @@ namespace GitCredentialManager.Tests.Commands
                     Assert.Equal("test", request.Protocol);
                     Assert.Equal("example.com", request.Host);
                     Assert.Equal("a/b/c", request.Path);
+                    return 0;
                 }
             };
 
-            await testCommand.ExecuteAsync();
+            int result = await testCommand.Parse([]).InvokeAsync();
+            Assert.Equal(0, result);
         }
 
         [Fact]
@@ -72,9 +74,10 @@ namespace GitCredentialManager.Tests.Commands
 
             GitCommandBase testCommand = new TestCommand(mockContext.Object, mockHostRegistry.Object);
 
-            await testCommand.ExecuteAsync();
+            int result = await testCommand.Parse([]).InvokeAsync();
 
             Assert.Equal(remoteUri, mockSettings.Object.RemoteUri);
+            Assert.Equal(0, result);
         }
 
         private class TestCommand : GitCommandBase
@@ -84,13 +87,13 @@ namespace GitCredentialManager.Tests.Commands
             {
             }
 
-            protected override Task ExecuteInternalAsync(GitRequest request, IHostProvider provider)
+            protected override Task<int> ExecuteInternalAsync(GitRequest request, IHostProvider provider)
             {
-                VerifyExecuteInternalAsync?.Invoke(request, provider);
-                return Task.CompletedTask;
+                int result = VerifyExecuteInternalAsync?.Invoke(request, provider) ?? 0;
+                return Task.FromResult(result);
             }
 
-            public Action<GitRequest, IHostProvider> VerifyExecuteInternalAsync { get; set; }
+            public Func<GitRequest, IHostProvider, int> VerifyExecuteInternalAsync { get; set; }
         }
     }
 }

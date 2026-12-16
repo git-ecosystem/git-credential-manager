@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
-using System.CommandLine.Builder;
-using System.CommandLine.Invocation;
-using System.CommandLine.Parsing;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -66,7 +63,7 @@ namespace GitCredentialManager
 
         protected override async Task<int> RunInternalAsync(string[] args)
         {
-            Parser parser;
+            ParseResult pr;
             using (Trace2.StartRegion("main", "cmd_setup"))
             {
                 var rootCommand = new RootCommand();
@@ -74,39 +71,26 @@ namespace GitCredentialManager
                 diagnoseCommand.AddStandardDiagnostics();
 
                 // Add common options
-                var noGuiOption = new Option<bool>("--no-ui", "Do not use graphical user interface prompts");
-                rootCommand.AddGlobalOption(noGuiOption);
-
-                void NoGuiOptionHandler(InvocationContext context)
+                var noGuiOption = new Option<bool>("--no-ui")
                 {
-                    if (context.ParseResult.HasOption(noGuiOption))
-                    {
-                        Context.Settings.IsGuiPromptsEnabled = false;
-                    }
-                }
-
-                void Trace2CommandNameHandler(InvocationContext context)
-                {
-                    Command command = context.ParseResult.CommandResult.Command;
-                    if (!ReferenceEquals(command, rootCommand))
-                    {
-                        Trace2.WriteCommandName(command.Name);
-                    }
-                }
+                    Recursive = true,
+                    Description = "Do not use graphical user interface prompts"
+                };
+                rootCommand.Add(noGuiOption);
 
                 // Add standard commands
-                rootCommand.AddCommand(new GetCommand(Context, _providerRegistry));
-                rootCommand.AddCommand(new StoreCommand(Context, _providerRegistry));
-                rootCommand.AddCommand(new EraseCommand(Context, _providerRegistry));
-                rootCommand.AddCommand(new CapabilityCommand(Context));
-                rootCommand.AddCommand(new ConfigureCommand(Context, _configurationService));
-                rootCommand.AddCommand(new UnconfigureCommand(Context, _configurationService));
-                rootCommand.AddCommand(diagnoseCommand);
+                rootCommand.Add(new GetCommand(Context, _providerRegistry));
+                rootCommand.Add(new StoreCommand(Context, _providerRegistry));
+                rootCommand.Add(new EraseCommand(Context, _providerRegistry));
+                rootCommand.Add(new CapabilityCommand(Context));
+                rootCommand.Add(new ConfigureCommand(Context, _configurationService));
+                rootCommand.Add(new UnconfigureCommand(Context, _configurationService));
+                rootCommand.Add(diagnoseCommand);
 
                 // Add any custom provider commands
                 foreach (ProviderCommand providerCommand in _providerCommands)
                 {
-                    rootCommand.AddCommand(providerCommand);
+                    rootCommand.Add(providerCommand);
                 }
 
                 // Add any custom provider diagnostic tests
@@ -125,15 +109,36 @@ namespace GitCredentialManager
                 Context.Trace.WriteLine($"InstallDir: {Context.InstallationDirectory}");
                 Context.Trace.WriteLine($"Arguments: {string.Join(" ", args)}");
 
-                parser = new CommandLineBuilder(rootCommand)
-                    .UseDefaults()
-                    .UseExceptionHandler(OnException)
-                    .AddMiddleware(NoGuiOptionHandler)
-                    .AddMiddleware(Trace2CommandNameHandler)
-                    .Build();
+                pr = rootCommand.Parse(args);
+
+                if (pr.GetValue(noGuiOption))
+                {
+                    Context.Settings.IsGuiPromptsEnabled = false;
+                }
+
+                Command command = pr.CommandResult.Command;
+                if (!ReferenceEquals(command, rootCommand))
+                {
+                    Trace2.WriteCommandName(command.Name);
+                }
             }
 
-            return await parser.InvokeAsync(args);
+            try
+            {
+                return await pr.InvokeAsync(
+                    new InvocationConfiguration
+                    {
+                        // Use our own exception handler
+                        EnableDefaultExceptionHandler = false,
+                        // TODO: pass the cancellation token through command invocations
+                        ProcessTerminationTimeout = null
+                    }
+                );
+            }
+            catch (Exception ex)
+            {
+                return HandleException(ex);
+            }
         }
 
         protected override void Dispose(bool disposing)
@@ -146,7 +151,7 @@ namespace GitCredentialManager
             base.Dispose(disposing);
         }
 
-        private void OnException(Exception ex, InvocationContext invocationContext)
+        private int HandleException(Exception ex)
         {
             // A user interrupt (Ctrl+C during an interactive prompt) is not an
             // error: exit quietly with the conventional interrupted code and
@@ -155,8 +160,7 @@ namespace GitCredentialManager
             if (ContainsInterrupt(ex))
             {
                 Context.Trace.WriteLine("Operation interrupted by the user (Ctrl+C).");
-                invocationContext.ExitCode = 130;
-                return;
+                return 130;
             }
 
             if (ex is AggregateException aex)
@@ -168,7 +172,7 @@ namespace GitCredentialManager
                 WriteException(ex);
             }
 
-            invocationContext.ExitCode = -1;
+            return -1;
         }
 
         internal static bool ContainsInterrupt(Exception ex)

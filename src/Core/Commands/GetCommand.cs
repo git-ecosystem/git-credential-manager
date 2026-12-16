@@ -12,10 +12,10 @@ namespace GitCredentialManager.Commands
         public GetCommand(ICommandContext context, IHostProviderRegistry hostProviderRegistry)
             : base(context, "get", "[Git] Return a stored credential", hostProviderRegistry)
         {
-            IsHidden = true;
+            Hidden = true;
         }
 
-        protected override async Task ExecuteInternalAsync(GitRequest request, IHostProvider provider)
+        protected override async Task<int> ExecuteInternalAsync(GitRequest request, IHostProvider provider)
         {
             GitResponse response;
             try
@@ -42,7 +42,7 @@ namespace GitCredentialManager.Commands
                 Context.Console.WriteInfo("user cancelled the credential request.");
                 stdout.WriteLine("quit=1");
                 stdout.WriteLine();
-                return;
+                return 0;
             }
 
             if (response.IsYielded)
@@ -51,7 +51,7 @@ namespace GitCredentialManager.Commands
                 // proceed to the next helper or its interactive prompt.
                 Context.Trace.WriteLine("Provider yielded; emitting empty response.");
                 stdout.WriteLine();
-                return;
+                return 0;
             }
 
             ICredential credential = response.Credential;
@@ -170,6 +170,7 @@ namespace GitCredentialManager.Commands
 
             // Terminating blank line per the credential protocol.
             stdout.WriteLine();
+            return 0;
         }
     }
 }

@@ -9,26 +9,41 @@ namespace GitCredentialManager.UI.Commands;
 
 public abstract class DefaultAccountCommand : HelperCommand
 {
+    private readonly Option<string> _titleOpt;
+    private readonly Option<string> _userNameOpt;
+    private readonly Option<bool> _noLogoOpt;
+
     protected DefaultAccountCommand(ICommandContext context)
         : base(context, "default-account", "Show prompt to confirm use of the default OS account.")
     {
-        var title = new Option<string>("--title", "Window title (optional).");
-        AddOption(title);
-
-        var userName = new Option<string>("--username", "User name to display.")
+        _titleOpt = new Option<string>("--title")
         {
-            IsRequired = true
+            Description = "Window title (optional)."
         };
-        AddOption(userName);
+        Add(_titleOpt);
 
-        var noLogo = new Option<bool>("--no-logo", "Hide the Git Credential Manager logo and logotype.");
-        AddOption(noLogo);
+        _userNameOpt = new Option<string>("--username")
+        {
+            Required = true,
+            Description = "User name to display."
+        };
+        Add(_userNameOpt);
 
-        this.SetHandler(ExecuteAsync, title, userName, noLogo);
+        _noLogoOpt = new Option<bool>("--no-logo")
+        {
+            Description = "Hide the Git Credential Manager logo and logotype."
+        };
+        Add(_noLogoOpt);
+
+        SetAction(ExecuteAsync);
     }
 
-    private async Task<int> ExecuteAsync(string title, string userName, bool noLogo)
+    private async Task<int> ExecuteAsync(ParseResult pr)
     {
+        string title = pr.GetValue(_titleOpt);
+        string userName = pr.GetValue(_userNameOpt);
+        bool noLogo = pr.GetValue(_noLogoOpt);
+
         var viewModel = new DefaultAccountViewModel(Context.SessionManager)
         {
             Title = !string.IsNullOrWhiteSpace(title)

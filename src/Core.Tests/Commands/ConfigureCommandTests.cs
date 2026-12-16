@@ -19,9 +19,11 @@ namespace GitCredentialManager.Tests.Commands
             var context = new TestCommandContext();
             var command = new ConfigureCommand(context, configService.Object);
 
-            await command.ExecuteAsync(false);
+            int result = await command.Parse([]).InvokeAsync();
 
             configService.Verify(x => x.ConfigureAsync(ConfigurationTarget.User), Times.Once);
+
+            Assert.Equal(0, result);
         }
 
         [Fact]
@@ -35,9 +37,10 @@ namespace GitCredentialManager.Tests.Commands
             var context = new TestCommandContext();
             var command = new ConfigureCommand(context, configService.Object);
 
-            await command.ExecuteAsync(true);
+            int result = await command.Parse(["--system"]).InvokeAsync();
 
             configService.Verify(x => x.ConfigureAsync(ConfigurationTarget.System), Times.Once);
+            Assert.Equal(0, result);
         }
     }
 }

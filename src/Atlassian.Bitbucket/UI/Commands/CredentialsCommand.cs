@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
-using System.CommandLine.Invocation;
 using System.Threading;
 using System.Threading.Tasks;
 using Atlassian.Bitbucket.UI.ViewModels;
@@ -12,26 +11,48 @@ namespace Atlassian.Bitbucket.UI.Commands
 {
     public abstract class CredentialsCommand : HelperCommand
     {
+        private readonly Option<Uri> _urlOpt;
+        private readonly Option<string> _userNameOpt;
+        private readonly Option<bool> _oauthOpt;
+        private readonly Option<bool> _basicOpt;
+
         protected CredentialsCommand(ICommandContext context)
             : base(context, "prompt", "Show authentication prompt.")
         {
-            var url = new Option<Uri>("--url", "Bitbucket Server or Data Center URL");
-            AddOption(url);
+            _urlOpt = new Option<Uri>("--url")
+            {
+                Description = "Bitbucket Server or Data Center URL"
+            };
+            Add(_urlOpt);
 
-            var userName = new Option<string>("--username", "Username or email.");
-            AddOption(userName);
+            _userNameOpt = new Option<string>("--username")
+            {
+                Description = "Username or email."
+            };
+            Add(_userNameOpt);
 
-            var oauth = new Option<bool>("--show-oauth", "Show OAuth option.");
-            AddOption(oauth);
+            _oauthOpt = new Option<bool>("--show-oauth")
+            {
+                Description = "Show OAuth option."
+            };
+            Add(_oauthOpt);
 
-            var basic = new Option<bool>("--show-basic", "Show username/password option.");
-            AddOption(basic);
+            _basicOpt = new Option<bool>("--show-basic")
+            {
+                Description = "Show username/password option."
+            };
+            Add(_basicOpt);
 
-            this.SetHandler(ExecuteAsync, url, userName, oauth, basic);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(Uri url, string userName, bool showOAuth, bool showBasic)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            Uri url = pr.GetValue(_urlOpt);
+            string userName = pr.GetValue(_userNameOpt);
+            bool showOAuth = pr.GetValue(_oauthOpt);
+            bool showBasic = pr.GetValue(_basicOpt);
+
             var viewModel = new CredentialsViewModel(Context.SessionManager)
             {
                 Url = url,
