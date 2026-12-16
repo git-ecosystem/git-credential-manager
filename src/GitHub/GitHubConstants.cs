@@ -63,6 +63,7 @@ namespace GitHub
             public const string Gist = "gist";
             public const string Repo = "repo";
             public const string Workflow = "workflow";
+            public const string ReadOrg = "read:org";
         }
 
         public static class EnvironmentVariables
