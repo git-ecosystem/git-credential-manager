@@ -10,29 +10,56 @@ namespace GitCredentialManager.UI.Commands
 {
     public abstract class OAuthCommand : HelperCommand
     {
+        private readonly Option<string> _titleOpt;
+        private readonly Option<string> _resourceOpt;
+        private readonly Option<bool> _browserOpt;
+        private readonly Option<bool> _deviceCodeOpt;
+        private readonly Option<bool> _noLogoOpt;
+
         protected OAuthCommand(ICommandContext context)
             : base(context, "oauth", "Show OAuth authentication prompt.")
         {
-            var title = new Option<string>("--title", "Window title (optional).");
-            AddOption(title);
+            _titleOpt = new Option<string>("--title")
+            {
+                Description = "Window title (optional)."
+            };
+            Add(_titleOpt);
 
-            var resource = new Option<string>("--resource", "Resource name or URL (optional).");
-            AddOption(resource);
+            _resourceOpt = new Option<string>("--resource")
+            {
+                Description = "Resource name or URL (optional)."
+            };
+            Add(_resourceOpt);
 
-            var browser = new Option<bool>("--browser", "Show browser authentication option.");
-            AddOption(browser);
+            _browserOpt = new Option<bool>("--browser")
+            {
+                Description = "Show browser authentication option."
+            };
+            Add(_browserOpt);
 
-            var deviceCode = new Option<bool>("--device-code", "Show device code authentication option.");
-            AddOption(deviceCode);
+            _deviceCodeOpt = new Option<bool>("--device-code")
+            {
+                Description = "Show device code authentication option."
+            };
+            Add(_deviceCodeOpt);
 
-            var noLogo = new Option<bool>("--no-logo", "Hide the Git Credential Manager logo and logotype.");
-            AddOption(noLogo);
+            _noLogoOpt = new Option<bool>("--no-logo")
+            {
+                Description = "Hide the Git Credential Manager logo and logotype."
+            };
+            Add(_noLogoOpt);
 
-            this.SetHandler(ExecuteAsync, title, resource, browser, deviceCode, noLogo);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(string title, string resource, bool browser, bool deviceCode, bool noLogo)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            string title = pr.GetValue(_titleOpt);
+            string resource = pr.GetValue(_resourceOpt);
+            bool browser = pr.GetValue(_browserOpt);
+            bool deviceCode = pr.GetValue(_deviceCodeOpt);
+            bool noLogo = pr.GetValue(_noLogoOpt);
+
             var viewModel = new OAuthViewModel();
 
             if (!string.IsNullOrWhiteSpace(title))

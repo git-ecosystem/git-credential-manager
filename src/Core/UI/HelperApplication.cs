@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
-using System.CommandLine.Builder;
-using System.CommandLine.Invocation;
-using System.CommandLine.Parsing;
 using System.Threading.Tasks;
 
 namespace GitCredentialManager.UI
@@ -22,15 +19,27 @@ namespace GitCredentialManager.UI
 
             foreach (Command command in _commands)
             {
-                rootCommand.AddCommand(command);
+                rootCommand.Add(command);
             }
 
-            var parser = new CommandLineBuilder(rootCommand)
-                .UseDefaults()
-                .UseExceptionHandler(OnException)
-                .Build();
+            ParseResult pr = rootCommand.Parse(args);
 
-            return await parser.InvokeAsync(args);
+            try
+            {
+                return await pr.InvokeAsync(
+                    new InvocationConfiguration
+                    {
+                        // Use our own exception handler
+                        EnableDefaultExceptionHandler = false,
+                        // TODO: pass the cancellation token through command invocations
+                        ProcessTerminationTimeout = null
+                    }
+                );
+            }
+            catch (Exception ex)
+            {
+                return HandleException(ex);
+            }
         }
 
         public void RegisterCommand(Command command)
@@ -38,7 +47,7 @@ namespace GitCredentialManager.UI
             _commands.Add(command);
         }
 
-        private void OnException(Exception ex, InvocationContext invocationContext)
+        private int HandleException(Exception ex)
         {
             if (ex is AggregateException aex)
             {
@@ -49,7 +58,7 @@ namespace GitCredentialManager.UI
                 WriteException(ex);
             }
 
-            invocationContext.ExitCode = -1;
+            return -1;
         }
 
         private bool WriteException(Exception ex)

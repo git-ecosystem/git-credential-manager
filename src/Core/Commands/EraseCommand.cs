@@ -10,13 +10,14 @@ namespace GitCredentialManager.Commands
         public EraseCommand(ICommandContext context, IHostProviderRegistry hostProviderRegistry)
             : base(context, "erase", "[Git] Erase a stored credential", hostProviderRegistry)
         {
-            IsHidden = true;
+            Hidden = true;
         }
 
-        protected override async Task ExecuteInternalAsync(GitRequest request, IHostProvider provider)
+        protected override async Task<int> ExecuteInternalAsync(GitRequest request, IHostProvider provider)
         {
             using var _ = Trace2.StartRegion("git_cmd_erase", "provider_erase");
             await provider.EraseCredentialAsync(request);
+            return 0;
         }
     }
 }

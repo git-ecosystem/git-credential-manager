@@ -11,17 +11,23 @@ namespace GitHub.UI.Commands
 {
     public abstract class TwoFactorCommand : HelperCommand
     {
+        private readonly Option<bool> _smsOpt;
+
         protected TwoFactorCommand(ICommandContext context)
             : base(context, "2fa", "Show two-factor prompt.")
         {
-            var sms = new Option<bool>("--sms", "Two-factor code was sent via SMS.");
-            AddOption(sms);
+            _smsOpt = new Option<bool>("--sms")
+            {
+                Description = "Two-factor code was sent via SMS."
+            };
+            Add(_smsOpt);
 
-            this.SetHandler(ExecuteAsync, sms);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(bool sms)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            bool sms = pr.GetValue(_smsOpt);
             var viewModel = new TwoFactorViewModel(Context.SessionManager, Context.ProcessManager)
             {
                 IsSms = sms

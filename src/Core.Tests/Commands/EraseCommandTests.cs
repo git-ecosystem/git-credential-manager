@@ -34,11 +34,13 @@ namespace GitCredentialManager.Tests.Commands
 
             var command = new EraseCommand(context, providerRegistry);
 
-            await command.ExecuteAsync();
+            int result = await command.Parse([]).InvokeAsync();
 
             providerMock.Verify(
                 x => x.EraseCredentialAsync(It.Is<GitRequest>(y => AreRequestsEquivalent(expectedInput, y))),
                 Times.Once);
+
+            Assert.Equal(0, result);
         }
 
         private static bool AreRequestsEquivalent(GitRequest a, GitRequest b)

@@ -18,40 +18,40 @@ public static class CommandExtensions
     {
         foreach (Option option in options)
         {
-            command.AddOption(option);
+            command.Add(option);
         }
 
         // No need to add a validator if 0..* options are OK
         if (arity != OptionArity.ZeroOrMore)
         {
-            command.AddValidator(r =>
+            command.Validators.Add(r =>
             {
-                int count = options.Count(o => r.FindResultFor(o) is not null);
+                int count = options.Count(o => r.GetResult(o) is not null);
                 string optionList = string.Join(", ", options.Select(s => $"--{s.Name}"));
                 switch (arity)
                 {
                     case OptionArity.ZeroOrOne:
                         if (count > 1)
-                            r.ErrorMessage = $"Can only specify one of: {optionList}";
+                            r.AddError($"Can only specify one of: {optionList}");
                         break;
 
                     case OptionArity.ExactlyOne:
                         if (count != 1)
-                            r.ErrorMessage = $"Require exactly one of: {optionList}";
+                            r.AddError($"Require exactly one of: {optionList}");
                         break;
 
                     case OptionArity.Zero:
                         if (count != 0)
                         {
-                            IEnumerable<string> usedOptions = options.Where(o => r.FindResultFor(o) is not null)
+                            IEnumerable<string> usedOptions = options.Where(o => r.GetResult(o) is not null)
                                 .Select(x => $"--{x.Name}");
-                            r.ErrorMessage = $"{command.Name} does not support options: {string.Join(", ", usedOptions)}";
+                            r.AddError($"{command.Name} does not support options: {string.Join(", ", usedOptions)}");
                         }
                         break;
 
                     case OptionArity.OneOrMore:
                         if (count == 0)
-                            r.ErrorMessage = $"Require at least one of: {optionList}";
+                            r.AddError($"Require at least one of: {optionList}");
                         break;
 
                     case OptionArity.ZeroOrMore:

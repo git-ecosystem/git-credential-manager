@@ -11,20 +11,32 @@ namespace GitHub.UI.Commands
 {
     public abstract class SelectAccountCommand : HelperCommand
     {
+        private readonly Option<string> _urlOpt;
+        private readonly Option<bool> _noHelpOpt;
+
         protected SelectAccountCommand(ICommandContext context)
             : base(context, "select-account", "Show account selection prompt. Accounts are read line-by-line from standard input.")
         {
-            var url = new Option<string>(new[] { "--enterprise-url" }, "Enterprise URL.");
-            AddOption(url);
+            _urlOpt = new Option<string>("--enterprise-url")
+            {
+                Description = "Enterprise URL."
+            };
+            Add(_urlOpt);
 
-            var noHelp = new Option<bool>(new[] { "--no-help" }, "Hide the help link.");
-            AddOption(noHelp);
+            _noHelpOpt = new Option<bool>("--no-help")
+            {
+                Description = "Hide the help link."
+            };
+            Add(_noHelpOpt);
 
-            this.SetHandler(ExecuteAsync, url, noHelp);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(string enterpriseUrl, bool noHelp)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            string enterpriseUrl = pr.GetValue(_urlOpt);
+            bool noHelp = pr.GetValue(_noHelpOpt);
+
             // Read accounts from standard input
             IList<string> accounts = ReadAccounts();
 

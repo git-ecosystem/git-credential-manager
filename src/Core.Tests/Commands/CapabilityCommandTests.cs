@@ -13,7 +13,7 @@ public class CapabilityCommandTests
         var context = new TestCommandContext();
 
         var command = new CapabilityCommand(context);
-        command.Execute();
+        int result = command.Parse([]).Invoke();
 
         string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
@@ -23,6 +23,9 @@ public class CapabilityCommandTests
 
         // GCM advertises the state capability.
         Assert.Equal("version 0\ncapability state\ncapability authtype\n", actualOutput);
+
+        // Always exit with 0 (success)
+        Assert.Equal(0, result);
     }
 
     [Fact]
@@ -36,10 +39,13 @@ public class CapabilityCommandTests
         };
 
         var command = new CapabilityCommand(context);
-        await Task.Run(command.Execute);
+        int result = await Task.Run(() => command.Parse([]).Invoke());
 
         string actualOutput = context.Streams.Out.ToString().Replace("\r\n", "\n");
 
         Assert.StartsWith("version 0\n", actualOutput);
+
+        // Always exit with 0 (success)
+        Assert.Equal(0, result);
     }
 }

@@ -11,36 +11,72 @@ namespace GitHub.UI.Commands
 {
     public abstract class CredentialsCommand : HelperCommand
     {
+        private readonly Option<string> _urlOpt;
+        private readonly Option<string> _userNameOpt;
+        private readonly Option<bool> _basicOpt;
+        private readonly Option<bool> _browserOpt;
+        private readonly Option<bool> _deviceOpt;
+        private readonly Option<bool> _patOpt;
+        private readonly Option<bool> _allOpt;
+
         protected CredentialsCommand(ICommandContext context)
             : base(context, "prompt", "Show authentication prompt.")
         {
-            var url = new Option<string>("--enterprise-url", "GitHub Enterprise URL.");
-            AddOption(url);
+            _urlOpt = new Option<string>("--enterprise-url")
+            {
+                Description = "GitHub Enterprise URL."
+            };
+            Add(_urlOpt);
 
-            var userName = new Option<string>("--username", "Username or email.");
-            AddOption(userName);
+            _userNameOpt = new Option<string>("--username")
+            {
+                Description = "Username or email."
+            };
+            Add(_userNameOpt);
 
-            var basic = new Option<bool>("--basic", "Enable username/password (basic) authentication.");
-            AddOption(basic);
+            _basicOpt = new Option<bool>("--basic")
+            {
+                Description = "Enable username/password (basic) authentication."
+            };
+            Add(_basicOpt);
 
-            var browser = new Option<bool>("--browser", "Enable browser-based OAuth authentication.");
-            AddOption(browser);
+            _browserOpt = new Option<bool>("--browser")
+            {
+                Description = "Enable browser-based OAuth authentication."
+            };
+            Add(_browserOpt);
 
-            var device = new Option<bool>("--device", "Enable device code OAuth authentication.");
-            AddOption(device);
+            _deviceOpt = new Option<bool>("--device")
+            {
+                Description = "Enable device code OAuth authentication."
+            };
+            Add(_deviceOpt);
 
-            var pat = new Option<bool>("--pat", "Enable personal access token authentication.");
-            AddOption(pat);
+            _patOpt = new Option<bool>("--pat")
+            {
+                Description = "Enable personal access token authentication."
+            };
+            Add(_patOpt);
 
-            var all = new Option<bool>("--all", "Enable all available authentication options.");
-            AddOption(all);
+            _allOpt = new Option<bool>("--all")
+            {
+                Description = "Enable all available authentication options."
+            };
+            Add(_allOpt);
 
-            this.SetHandler(ExecuteAsync, url, userName, basic, browser, device, pat, all);
+            SetAction(ExecuteAsync);
         }
 
-        private async Task<int> ExecuteAsync(string enterpriseUrl, string userName,
-            bool basic, bool browser, bool device, bool pat, bool all)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
+            string enterpriseUrl = pr.GetValue(_urlOpt);
+            string userName = pr.GetValue(_userNameOpt);
+            bool basic = pr.GetValue(_basicOpt);
+            bool browser = pr.GetValue(_browserOpt);
+            bool device = pr.GetValue(_deviceOpt);
+            bool pat = pr.GetValue(_patOpt);
+            bool all = pr.GetValue(_allOpt);
+
             var viewModel = new CredentialsViewModel(Context.SessionManager, Context.ProcessManager)
             {
                 ShowBrowserLogin = all || browser,

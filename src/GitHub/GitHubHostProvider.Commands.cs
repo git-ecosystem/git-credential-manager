@@ -16,52 +16,71 @@ public partial class GitHubHostProvider : ICommandProvider
     {
         var rootCmd = new ProviderCommand(this);
 
-        var urlOpt = new Option<Uri>("--url",
-            "URL of the GitHub instance to target, otherwise use GitHub.com");
+        var urlOpt = new Option<Uri>("--url")
+        {
+            Description = "URL of the GitHub instance to target, otherwise use GitHub.com"
+        };
 
         //
         // list [--url <url>]
         //
         var listCmd = new Command("list", "List all known GitHub accounts.");
-        listCmd.AddOption(urlOpt);
-        listCmd.SetHandler(ListAccounts, urlOpt);
+        listCmd.Add(urlOpt);
+        listCmd.SetAction(pr => ListAccounts(pr, urlOpt));
 
         //
         // login [--url <url>] [--username <username>] [--device | --browser/--web | --pat/--token <token>]
         //
         var loginCmd = new Command("login", "Add a GitHub account.");
-        var userNameOpt = new Option<string>("--username", "User name to authenticate with");
-        var deviceOpt = new Option<bool>("--device", "Use device flow to authenticate");
-        var browserOpt = new Option<bool>(new[]{"--web", "--browser"}, "Use a web browser to authenticate");
-        var tokenOpt = new Option<string>(new[] {"--pat", "--token"}, "Use personal access token to authenticate");
-        var forceOpt = new Option<bool>("--force", "Force re-authentication even if a credential already exists for the account");
-        loginCmd.AddOption(urlOpt);
-        loginCmd.AddOption(userNameOpt);
+        var userNameOpt = new Option<string>("--username")
+        {
+            Description = "User name to authenticate with"
+        };
+        var deviceOpt = new Option<bool>("--device")
+        {
+            Description = "Use device flow to authenticate"
+        };
+        var browserOpt = new Option<bool>("--web", "--browser")
+        {
+            Description = "Use a web browser to authenticate"
+        };
+        var tokenOpt = new Option<string>("--pat", "--token")
+        {
+            Description = "Use personal access token to authenticate"
+        };
+        var forceOpt = new Option<bool>("--force")
+        {
+            Description = "Force re-authentication even if a credential already exists for the account"
+        };
+        loginCmd.Add(urlOpt);
+        loginCmd.Add(userNameOpt);
         loginCmd.AddOptionSet(OptionArity.ZeroOrOne, deviceOpt, browserOpt, tokenOpt);
-        loginCmd.AddOption(forceOpt);
-        loginCmd.SetHandler(AddAccountAsync, urlOpt, userNameOpt, deviceOpt, browserOpt, tokenOpt, forceOpt);
+        loginCmd.Add(forceOpt);
+        loginCmd.SetAction(pr => AddAccountAsync(pr, urlOpt, userNameOpt, deviceOpt, browserOpt, tokenOpt, forceOpt));
 
         //
         // logout <account> [--url <url>]
         //
         var logoutCmd = new Command("logout", "Remove a GitHub account.");
-        var accountArg = new Argument<string>("account", "Account to remove")
+        var accountArg = new Argument<string>("account")
         {
-            Arity = ArgumentArity.ExactlyOne
+            Arity = ArgumentArity.ExactlyOne,
+            Description = "Account to remove"
         };
-        logoutCmd.AddArgument(accountArg);
-        logoutCmd.AddOption(urlOpt);
-        logoutCmd.SetHandler(RemoveAccount, accountArg, urlOpt);
+        logoutCmd.Add(accountArg);
+        logoutCmd.Add(urlOpt);
+        logoutCmd.SetAction(pr => RemoveAccount(pr, accountArg, urlOpt));
 
-        rootCmd.AddCommand(listCmd);
-        rootCmd.AddCommand(loginCmd);
-        rootCmd.AddCommand(logoutCmd);
+        rootCmd.Add(listCmd);
+        rootCmd.Add(loginCmd);
+        rootCmd.Add(logoutCmd);
 
         return rootCmd;
     }
 
-    private void ListAccounts(Uri url)
+    private void ListAccounts(ParseResult pr, Option<Uri> urlOpt)
     {
+        Uri url = pr.GetValue(urlOpt);
         string service = url is null || IsGitHubDotCom(url)
             ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
             : GetServiceName(url);
@@ -74,8 +93,15 @@ public partial class GitHubHostProvider : ICommandProvider
         }
     }
 
-    private async Task<int> AddAccountAsync(Uri url, string userName, bool device, bool browser, string token, bool force)
+    private async Task<int> AddAccountAsync(ParseResult pr, Option<Uri> urlOpt, Option<string> userNameOpt, Option<bool> deviceOpt, Option<bool> browserOpt, Option<string> tokenOpt, Option<bool> forceOpt)
     {
+        Uri url = pr.GetValue(urlOpt);
+        string userName = pr.GetValue(userNameOpt);
+        bool device = pr.GetValue(deviceOpt);
+        bool browser = pr.GetValue(browserOpt);
+        string token = pr.GetValue(tokenOpt);
+        bool force = pr.GetValue(forceOpt);
+
         // Default to GitHub.com
         url ??= new Uri($"https://{GitHubConstants.GitHubBaseUrlHost}");
 
@@ -125,8 +151,11 @@ public partial class GitHubHostProvider : ICommandProvider
         return 0;
     }
 
-    private Task<int> RemoveAccount(string account, Uri url)
+    private Task<int> RemoveAccount(ParseResult pr, Argument<string> accountArg, Option<Uri> urlOpt)
     {
+        string account = pr.GetRequiredValue(accountArg);
+        Uri url = pr.GetValue(urlOpt);
+
         string service = url is null || IsGitHubDotCom(url)
             ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
             : GetServiceName(url);

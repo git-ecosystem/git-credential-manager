@@ -909,43 +909,52 @@ namespace Microsoft.AzureRepos
             // clear-cache
             //
             var clearCacheCmd = new Command("clear-cache", "Clear the Azure authority cache");
-            clearCacheCmd.SetHandler(ClearCacheCmd);
+            clearCacheCmd.SetAction(ClearCacheCmd);
 
             //
             // list <organization> [--show-remotes] [--verbose]
             //
             var listCmd = new Command("list", "List all user account bindings");
-            var orgFilterArg = new Argument<string>("organization", "(optional) Filter results by Azure DevOps organization name")
+            var orgFilterArg = new Argument<string>("organization")
             {
-                Arity = ArgumentArity.ZeroOrOne
+                Arity = ArgumentArity.ZeroOrOne,
+                Description = "(optional) Filter results by Azure DevOps organization name"
             };
             var remoteOpt = new Option<bool>("--show-remotes")
             {
                 Description = "Also show Azure DevOps remote user bindings for the current repository"
             };
-            var verboseOpt = new Option<bool>(new[] { "--verbose", "-v" }, "Verbose output - show remote URLs");
-            listCmd.AddArgument(orgFilterArg);
-            listCmd.AddOption(remoteOpt);
-            listCmd.AddOption(verboseOpt);
-            listCmd.SetHandler(ListCmd, orgFilterArg, remoteOpt, verboseOpt);
+            var verboseOpt = new Option<bool>("--verbose", "-v")
+            {
+                Description = "Verbose output - show remote URLs"
+            };
+            listCmd.Add(orgFilterArg);
+            listCmd.Add(remoteOpt);
+            listCmd.Add(verboseOpt);
+            listCmd.SetAction(pr => ListCmd(pr, orgFilterArg, remoteOpt, verboseOpt));
 
             //
             // bind <organization> <username> [--local]
             //
             var bindCmd = new Command("bind", "Bind a user account to an Azure DevOps organization");
-            var orgArg = new Argument<string>("organization", "Azure DevOps organization name")
+            var orgArg = new Argument<string>("organization")
             {
-                Arity = ArgumentArity.ExactlyOne
+                Arity = ArgumentArity.ExactlyOne,
+                Description = "Azure DevOps organization name"
             };
-            var userNameArg = new Argument<string>("username", "Username or email (e.g.: alice@example.com)")
+            var userNameArg = new Argument<string>("username")
             {
-                Arity = ArgumentArity.ExactlyOne
+                Arity = ArgumentArity.ExactlyOne,
+                Description = "Username or email (e.g.: alice@example.com)"
             };
-            var localOpt = new Option<bool>("--local", "Target the local repository Git configuration");
-            bindCmd.AddArgument(orgArg);
-            bindCmd.AddArgument(userNameArg);
-            bindCmd.AddOption(localOpt);
-            bindCmd.SetHandler(BindCmd, orgArg, userNameArg, localOpt);
+            var localOpt = new Option<bool>("--local")
+            {
+                Description = "Target the local repository Git configuration"
+            };
+            bindCmd.Add(orgArg);
+            bindCmd.Add(userNameArg);
+            bindCmd.Add(localOpt);
+            bindCmd.SetAction(pr => BindCmd(pr, orgArg, userNameArg, localOpt));
 
             //
             // unbind <organization> [--local]
@@ -954,22 +963,23 @@ namespace Microsoft.AzureRepos
             {
                 Description = "Remove user account binding for an Azure DevOps organization",
             };
-            unbindCmd.AddArgument(orgArg);
-            unbindCmd.AddOption(localOpt);
-            unbindCmd.SetHandler(UnbindCmd, orgArg, localOpt);
+            unbindCmd.Add(orgArg);
+            unbindCmd.Add(localOpt);
+            unbindCmd.SetAction(pr => UnbindCmd(pr, orgArg, localOpt));
 
             var rootCmd = new ProviderCommand(this);
-            rootCmd.AddCommand(listCmd);
-            rootCmd.AddCommand(bindCmd);
-            rootCmd.AddCommand(unbindCmd);
-            rootCmd.AddCommand(clearCacheCmd);
+            rootCmd.Add(listCmd);
+            rootCmd.Add(bindCmd);
+            rootCmd.Add(unbindCmd);
+            rootCmd.Add(clearCacheCmd);
             return rootCmd;
         }
 
-        private void ClearCacheCmd()
+        private int ClearCacheCmd(ParseResult pr)
         {
             _authorityCache.Clear();
             _context.Console.WriteLine("Authority cache cleared");
+            return 0;
         }
 
         private class RemoteBinding
@@ -979,8 +989,12 @@ namespace Microsoft.AzureRepos
             public Uri Uri { get; set; }
         }
 
-        private void ListCmd(string organization, bool showRemotes, bool verbose)
+        private void ListCmd(ParseResult pr, Argument<string> orgArg, Option<bool> showRemotesOpt, Option<bool> verboseOpt)
         {
+            string organization = pr.GetValue(orgArg);
+            bool showRemotes = pr.GetValue(showRemotesOpt);
+            bool verbose = pr.GetValue(verboseOpt);
+
             // Get all organization bindings from the user manager
             IList<AzureReposBinding> bindings = _bindingManager.GetBindings(organization).ToList();
             IDictionary<string, IEnumerable<AzureReposBinding>> orgBindingMap =
@@ -1089,8 +1103,12 @@ namespace Microsoft.AzureRepos
             }
         }
 
-        private Task<int> BindCmd(string organization, string userName, bool local)
+        private Task<int> BindCmd(ParseResult pr, Argument<string> orgArg, Argument<string> userNameArg, Option<bool> localOpt)
         {
+            string organization = pr.GetRequiredValue(orgArg);
+            string userName = pr.GetRequiredValue(userNameArg);
+            bool local = pr.GetValue(localOpt);
+
             if (local && !_context.Git.IsInsideRepository())
             {
                 _context.Console.WriteError("not inside a git repository (cannot use --local)");
@@ -1101,8 +1119,11 @@ namespace Microsoft.AzureRepos
             return Task.FromResult(0);
         }
 
-        private Task<int> UnbindCmd(string organization, bool local)
+        private Task<int> UnbindCmd(ParseResult pr, Argument<string> orgArg, Option<bool> localOpt)
         {
+            string organization = pr.GetRequiredValue(orgArg);
+            bool local = pr.GetValue(localOpt);
+
             if (local && !_context.Git.IsInsideRepository())
             {
                 _context.Console.WriteError("not inside a git repository (cannot use --local)");

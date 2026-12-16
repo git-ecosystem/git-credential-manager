@@ -15,6 +15,8 @@ namespace GitCredentialManager.Commands
         private readonly ICommandContext _context;
         private readonly IAnsiConsole _ansiConsole;
         private readonly List<IDiagnostic> _diagnostics = new();
+        private readonly Option<string> _outputOpt;
+        private readonly Option<bool> _strictOpt;
 
         public DiagnoseCommand(ICommandContext context) : this(context, AnsiConsole.Console) { }
 
@@ -26,13 +28,19 @@ namespace GitCredentialManager.Commands
             _context = context;
             _ansiConsole = ansiConsole;
 
-            var output = new Option<string>(["--output", "-o"], "Output directory for diagnostic logs.");
-            AddOption(output);
+            _outputOpt = new Option<string>("--output", "-o")
+            {
+                Description = "Output directory for diagnostic logs."
+            };
+            Add(_outputOpt);
 
-            var strict = new Option<bool>(["--strict"], "Exit with a non-zero code if diagnostic warnings are present.");
-            AddOption(strict);
+            _strictOpt = new Option<bool>("--strict")
+            {
+                Description = "Exit with a non-zero code if diagnostic warnings are present."
+            };
+            Add(_strictOpt);
 
-            this.SetHandler(ExecuteAsync, output, strict);
+            SetAction(ExecuteAsync);
         }
 
         public void AddStandardDiagnostics()
@@ -55,9 +63,12 @@ namespace GitCredentialManager.Commands
             _diagnostics.AddRange(diagnostics);
         }
 
-        private async Task<int> ExecuteAsync(string output, bool strict)
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
             using var _ = Trace2.StartRegion("diag_cmd", "run");
+
+            string output = pr.GetValue(_outputOpt);
+            bool strict = pr.GetValue(_strictOpt);
 
             // Don't use IStandardStreams or IConsoleService for writing output in this command
             // as we cannot trust any component on the ICommandContext is working correctly.

@@ -22,12 +22,12 @@ namespace GitCredentialManager.Commands
             Context = context;
             _hostProviderRegistry = hostProviderRegistry;
 
-            this.SetHandler(ExecuteAsync);
+            SetAction(ExecuteAsync);
         }
 
         protected ICommandContext Context { get; }
 
-        internal async Task ExecuteAsync()
+        private async Task<int> ExecuteAsync(ParseResult pr)
         {
             using var _ = Trace2.StartRegion("git_cmd", "run");
             Trace2.WriteData("git_cmd", "name", Name);
@@ -62,9 +62,10 @@ namespace GitCredentialManager.Commands
             }
             Context.Trace.WriteLine($"Host provider '{provider.Name}' was selected.");
 
-            await ExecuteInternalAsync(request, provider);
+            int result = await ExecuteInternalAsync(request, provider);
 
             Context.Trace.WriteLine($"End '{Name}' command...");
+            return result;
         }
 
         protected virtual void EnsureMinimumRequest(GitRequest request)
@@ -97,7 +98,7 @@ namespace GitCredentialManager.Commands
         /// </summary>
         /// <param name="request">Input arguments of the current Git credential query.</param>
         /// <param name="provider">Host provider for the current <see cref="GitRequest"/>.</param>
-        /// <returns>Awaitable task for the command execution.</returns>
-        protected abstract Task ExecuteInternalAsync(GitRequest request, IHostProvider provider);
+        /// <returns>Command execution result code.</returns>
+        protected abstract Task<int> ExecuteInternalAsync(GitRequest request, IHostProvider provider);
     }
 }

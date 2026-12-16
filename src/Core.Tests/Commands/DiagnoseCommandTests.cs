@@ -30,7 +30,7 @@ public class DiagnoseCommandTests
         var command = new DiagnoseCommand(context, console);
         command.AddDiagnostic(diagnosticMock.Object);
 
-        int result = await command.InvokeAsync([]);
+        int result = await command.Parse([]).InvokeAsync();
 
         Assert.Equal(0, result);
         diagnosticMock.Verify(x => x.RunAsync(It.IsAny<Action<string>>()), Times.Once);
@@ -60,7 +60,7 @@ public class DiagnoseCommandTests
         command.AddDiagnostic(diagnosticMock1.Object);
         command.AddDiagnostic(diagnosticMock2.Object);
 
-        int result = await command.InvokeAsync([]);
+        int result = await command.Parse([]).InvokeAsync();
 
         Assert.NotEqual(0, result);
         diagnosticMock1.Verify(x => x.RunAsync(It.IsAny<Action<string>>()), Times.Once);
@@ -84,7 +84,7 @@ public class DiagnoseCommandTests
         var command = new DiagnoseCommand(context, console);
         command.AddDiagnostic(diagnosticMock.Object);
 
-        int result = await command.InvokeAsync([]);
+        int result = await command.Parse([]).InvokeAsync();
 
         Assert.Equal(0, result);
         diagnosticMock.Verify(x => x.RunAsync(It.IsAny<Action<string>>()), Times.Once);
@@ -107,7 +107,7 @@ public class DiagnoseCommandTests
         var command = new DiagnoseCommand(context, console);
         command.AddDiagnostic(diagnosticMock.Object);
 
-        int result = await command.InvokeAsync(["--strict"]);
+        int result = await command.Parse(["--strict"]).InvokeAsync();
 
         Assert.NotEqual(0, result);
         diagnosticMock.Verify(x => x.RunAsync(It.IsAny<Action<string>>()), Times.Once);

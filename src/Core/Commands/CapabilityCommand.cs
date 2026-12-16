@@ -41,12 +41,12 @@ public class CapabilityCommand : Command
         EnsureArgument.NotNull(context, nameof(context));
         _context = context;
 
-        IsHidden = true;
+        Hidden = true;
 
-        this.SetHandler(Execute);
+        SetAction(Execute);
     }
 
-    internal void Execute()
+    internal int Execute(ParseResult pr)
     {
         using var _ = Trace2.StartRegion("git_cmd", "run");
         Trace2.WriteData("git_cmd", "name", "capability");
@@ -61,5 +61,6 @@ public class CapabilityCommand : Command
         }
 
         _context.Trace.WriteLine("End 'capability' command...");
+        return 0;
     }
 }
