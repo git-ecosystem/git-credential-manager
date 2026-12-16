@@ -160,7 +160,7 @@ namespace GitCredentialManager
                                StringComparer.OrdinalIgnoreCase.Equals(uri.Scheme, "https");
 
             var probeTimeout = TimeSpan.FromMilliseconds(_context.Settings.AutoDetectProviderTimeout);
-            _context.Trace.WriteLine($"Auto-detect probe timeout is {probeTimeout.TotalSeconds} ms.");
+            _context.Trace.WriteLine($"Auto-detect probe timeout is {probeTimeout.TotalMilliseconds} ms.");
 
             HttpResponseMessage probeResponse = null;
 
