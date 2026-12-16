@@ -303,7 +303,7 @@ to locate and store credentials.
 
 #### 2.6.1 `GetServiceName`
 
-The `GetServiceName` virtual method, if overriden, MUST return a string that
+The `GetServiceName` virtual method, if overridden, MUST return a string that
 identifies the service/provider for this request, and is used for storing
 credentials. The value returned MUST be stable - i.e, it MUST return the same
 value given the same or equivalent input arguments.

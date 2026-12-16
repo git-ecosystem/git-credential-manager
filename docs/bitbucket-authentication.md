@@ -15,7 +15,7 @@ with your browser` button opens a browser request to
 specified scopes. GCM will then spawn a temporary local webserver, listening on
 port 34106, to handle the OAuth redirect/callback. Assuming you successfully
 log into Bitbucket and authorize GCM, this callback will include the appropriate
-tokens for GCM to handle authencation. These tokens are then stored in your
+tokens for GCM to handle authentication. These tokens are then stored in your
 configured [credential store][credstores] and are returned to Git.
 
 ### Password/Token

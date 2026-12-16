@@ -232,7 +232,7 @@ demonstration purposes).
    ![Button to revoke GitLab OAuth Application access][gitlab-oauthapp-revoke]
 4. Waiting for a notification stating **The application was revoked access**.
 
-   ![Notifaction of successful revocation][gitlab-oauthapp-revoked]
+   ![Notification of successful revocation][gitlab-oauthapp-revoked]
 5. Re-authorizing the application with the new scope (GCM should automatically
 initiate this flow for you next time access is requested).
 
