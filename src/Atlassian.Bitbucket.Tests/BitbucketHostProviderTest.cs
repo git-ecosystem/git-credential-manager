@@ -151,6 +151,66 @@ namespace Atlassian.Bitbucket.Tests
             VerifyInteractiveAuthNeverRan();
         }
 
+        [Fact]
+        public async Task BitbucketHostProvider_GetCredentialAsync_Unverifiable_Stored_Basic_Cloud_IsKept()
+        {
+            // Git accepts a Bitbucket username with an API token, but the Bitbucket Cloud REST API doesn't
+            GitRequest request = MockInput("https", BITBUCKET_DOT_ORG_HOST, "jsquire");
+            var context = new TestCommandContext();
+            MockStoredAccount(context, request, "api-token");
+            MockRemoteAccessTokenExpired(request, "api-token");
+            MockRemoteBasicUnauthorized(request, "api-token");
+
+            var provider = new BitbucketHostProvider(context, bitbucketAuthentication.Object, MockRestApiRegistry(request, bitbucketApi).Object);
+
+            var result = await provider.GetCredentialAsync(request);
+
+            Assert.Equal("jsquire", result.Credential.Account);
+            Assert.Equal("api-token", result.Credential.Password);
+            VerifyValidateBasicAuthCredentialsRan(request, "api-token");
+            VerifyInteractiveAuthNeverRan();
+        }
+
+        [Fact]
+        public async Task BitbucketHostProvider_GetCredentialAsync_Unauthorized_Stored_Cloud_WithRefreshToken_Refreshes()
+        {
+            GitRequest request = MockInput("https", BITBUCKET_DOT_ORG_HOST, "jsquire");
+            var context = new TestCommandContext();
+            MockStoredAccount(context, request, MOCK_EXPIRED_ACCESS_TOKEN);
+            MockRemoteAccessTokenExpired(request, MOCK_EXPIRED_ACCESS_TOKEN);
+            MockRemoteBasicUnauthorized(request, MOCK_EXPIRED_ACCESS_TOKEN);
+            MockStoredRefreshTokenForRequest(context, request, MOCK_REFRESH_TOKEN);
+            MockRemoteAccessTokenValid("jsquire", MOCK_ACCESS_TOKEN);
+            MockRemoteRefreshTokenValid(request, MOCK_REFRESH_TOKEN, MOCK_ACCESS_TOKEN);
+
+            var provider = new BitbucketHostProvider(context, bitbucketAuthentication.Object, MockRestApiRegistry(request, bitbucketApi).Object);
+
+            var result = await provider.GetCredentialAsync(request);
+
+            Assert.Equal(MOCK_ACCESS_TOKEN, result.Credential.Password);
+            VerifyOAuthRefreshRan(request, MOCK_REFRESH_TOKEN);
+            VerifyInteractiveAuthNeverRan();
+        }
+
+        [Fact]
+        public async Task BitbucketHostProvider_GetCredentialAsync_Unauthorized_Stored_Basic_DC_Prompts()
+        {
+            GitRequest request = MockInput("https", DC_SERVER_HOST, "jsquire");
+            var context = new TestCommandContext();
+            MockDCSSOEnabled();
+            MockStoredAccount(context, request, "old-password");
+            MockRemoteAccessTokenExpired(request, "old-password");
+            MockRemoteBasicUnauthorized(request, "old-password");
+            MockPromptBasic(request, "new-password");
+
+            var provider = new BitbucketHostProvider(context, bitbucketAuthentication.Object, MockRestApiRegistry(request, bitbucketApi).Object);
+
+            var result = await provider.GetCredentialAsync(request);
+
+            Assert.Equal("new-password", result.Credential.Password);
+            VerifyInteractiveAuthRan(request);
+        }
+
         public Mock<IBitbucketRestApi> GetBitbucketApi()
         {
             return bitbucketApi;
@@ -918,6 +978,12 @@ namespace Atlassian.Bitbucket.Tests
             // Basic
             bitbucketApi.Setup(x => x.GetUserInformationAsync(request.UserName, password, false))
                 .ReturnsAsync(new RestApiResult<IUserInfo>(System.Net.HttpStatusCode.OK, userInfo.Object));
+        }
+
+        private void MockRemoteBasicUnauthorized(GitRequest request, string password)
+        {
+            bitbucketApi.Setup(x => x.GetUserInformationAsync(request.UserName, password, false))
+                .ReturnsAsync(new RestApiResult<IUserInfo>(System.Net.HttpStatusCode.Unauthorized));
         }
 
         private void MockRemoteAccessTokenExpired(GitRequest request, string token)
