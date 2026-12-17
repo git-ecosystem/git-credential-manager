@@ -14,7 +14,10 @@ namespace GitHub.UI.Commands
         protected CredentialsCommand(ICommandContext context)
             : base(context, "prompt", "Show authentication prompt.")
         {
-            var url = new Option<string>("--enterprise-url", "GitHub Enterprise URL.");
+            var enterpriseUrl = new Option<string>("--enterprise-url", "GitHub Enterprise URL.");
+            AddOption(enterpriseUrl);
+
+            var url = new Option<string>("--url", "GitHub target URL.");
             AddOption(url);
 
             var userName = new Option<string>("--username", "Username or email.");
@@ -35,10 +38,10 @@ namespace GitHub.UI.Commands
             var all = new Option<bool>("--all", "Enable all available authentication options.");
             AddOption(all);
 
-            this.SetHandler(ExecuteAsync, url, userName, basic, browser, device, pat, all);
+            this.SetHandler(ExecuteAsync, enterpriseUrl, url, userName, basic, browser, device, pat, all);
         }
 
-        private async Task<int> ExecuteAsync(string enterpriseUrl, string userName,
+        private async Task<int> ExecuteAsync(string enterpriseUrl, string url, string userName,
             bool basic, bool browser, bool device, bool pat, bool all)
         {
             var viewModel = new CredentialsViewModel(Context.SessionManager, Context.ProcessManager)
@@ -49,9 +52,13 @@ namespace GitHub.UI.Commands
                 ShowBasicLogin   = all || basic,
             };
 
-            if (!GitHubHostProvider.IsGitHubDotCom(enterpriseUrl))
+            if (!string.IsNullOrWhiteSpace(enterpriseUrl) && !GitHubHostProvider.IsGitHubDotCom(enterpriseUrl))
             {
                 viewModel.EnterpriseUrl = enterpriseUrl;
+            }
+            else if (!string.IsNullOrWhiteSpace(url))
+            {
+                viewModel.Url = url;
             }
 
             if (!string.IsNullOrWhiteSpace(userName))

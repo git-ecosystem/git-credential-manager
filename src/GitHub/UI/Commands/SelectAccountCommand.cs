@@ -14,25 +14,36 @@ namespace GitHub.UI.Commands
         protected SelectAccountCommand(ICommandContext context)
             : base(context, "select-account", "Show account selection prompt. Accounts are read line-by-line from standard input.")
         {
-            var url = new Option<string>(new[] { "--enterprise-url" }, "Enterprise URL.");
+            var enterpriseUrl = new Option<string>(new[] { "--enterprise-url" }, "Enterprise URL.");
+            AddOption(enterpriseUrl);
+
+            var url = new Option<string>(new[] { "--url" }, "GitHub target URL.");
             AddOption(url);
 
             var noHelp = new Option<bool>(new[] { "--no-help" }, "Hide the help link.");
             AddOption(noHelp);
 
-            this.SetHandler(ExecuteAsync, url, noHelp);
+            this.SetHandler(ExecuteAsync, enterpriseUrl, url, noHelp);
         }
 
-        private async Task<int> ExecuteAsync(string enterpriseUrl, bool noHelp)
+        private async Task<int> ExecuteAsync(string enterpriseUrl, string url, bool noHelp)
         {
             // Read accounts from standard input
             IList<string> accounts = ReadAccounts();
 
             var viewModel = new SelectAccountViewModel(Context.SessionManager, accounts)
             {
-                EnterpriseUrl = enterpriseUrl,
                 ShowHelpLink = !noHelp
             };
+
+            if (!string.IsNullOrWhiteSpace(enterpriseUrl) && !GitHubHostProvider.IsGitHubDotCom(enterpriseUrl))
+            {
+                viewModel.EnterpriseUrl = enterpriseUrl;
+            }
+            else if (!string.IsNullOrWhiteSpace(url))
+            {
+                viewModel.Url = url;
+            }
 
             await ShowAsync(viewModel, CancellationToken.None);
 
