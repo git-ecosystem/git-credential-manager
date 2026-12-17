@@ -86,6 +86,10 @@ namespace GitHub
                     {
                         promptArgs.AppendFormat(" --enterprise-url {0}", QuoteCmdArg(targetUri.ToString()));
                     }
+                    else if (HasUrlPath(targetUri))
+                    {
+                        promptArgs.AppendFormat(" --url {0}", QuoteCmdArg(targetUri.ToString()));
+                    }
 
                     // Write the accounts to the standard input of the helper process to avoid any issues
                     // with escaping special characters, and to avoid max argument length problems.
@@ -108,6 +112,10 @@ namespace GitHub
                 if (!GitHubHostProvider.IsGitHubDotCom(targetUri))
                 {
                     viewModel.EnterpriseUrl = targetUri.ToString();
+                }
+                else if (HasUrlPath(targetUri))
+                {
+                    viewModel.Url = targetUri.ToString();
                 }
 
                 await AvaloniaUi.ShowViewAsync<SelectAccountView>(viewModel, GetParentWindowHandle(), CancellationToken.None);
@@ -190,6 +198,10 @@ namespace GitHub
             if (!GitHubHostProvider.IsGitHubDotCom(targetUri))
             {
                 viewModel.EnterpriseUrl = targetUri.ToString();
+            }
+            else if (HasUrlPath(targetUri))
+            {
+                viewModel.Url = targetUri.ToString();
             }
 
             if (!string.IsNullOrWhiteSpace(userName))
@@ -305,7 +317,13 @@ namespace GitHub
             }
 
             if (!GitHubHostProvider.IsGitHubDotCom(targetUri))
+            {
                 promptArgs.AppendFormat(" --enterprise-url {0}", QuoteCmdArg(targetUri.ToString()));
+            }
+            else if (HasUrlPath(targetUri))
+            {
+                promptArgs.AppendFormat(" --url {0}", QuoteCmdArg(targetUri.ToString()));
+            }
             if (!string.IsNullOrWhiteSpace(userName)) promptArgs.AppendFormat(" --username {0}", QuoteCmdArg(userName));
 
             IDictionary<string, string> resultDict = await InvokeHelperAsync(command, promptArgs.ToString(), null);
@@ -539,6 +557,12 @@ namespace GitHub
             promptArgs.AppendFormat(" --url {0}", QuoteCmdArg(dcr.VerificationUri.ToString()));
 
             return InvokeHelperAsync(command, promptArgs.ToString(), null, ct);
+        }
+
+        internal static bool HasUrlPath(Uri targetUri)
+        {
+            return targetUri is not null &&
+                   !string.IsNullOrEmpty(targetUri.AbsolutePath.Trim('/'));
         }
 
         private bool TryFindHelperCommand(out string command, out string args)

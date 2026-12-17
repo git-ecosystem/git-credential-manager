@@ -15,6 +15,7 @@ namespace GitHub.UI.ViewModels
 
         private AccountViewModel _selectedAccount;
         private string _enterpriseUrl;
+        private string _url;
         private ObservableCollection<AccountViewModel> _accounts;
         private RelayCommand _continueCommand;
         private ICommand _newAccountCommand;
@@ -87,6 +88,12 @@ namespace GitHub.UI.ViewModels
         {
             get => _enterpriseUrl;
             set => SetAndRaisePropertyChanged(ref _enterpriseUrl, value);
+        }
+
+        public string Url
+        {
+            get => _url;
+            set => SetAndRaisePropertyChanged(ref _url, value);
         }
 
         public ObservableCollection<AccountViewModel> Accounts

@@ -12,6 +12,7 @@ namespace GitHub.UI.ViewModels
         private readonly IProcessManager _processManager;
 
         private string _enterpriseUrl;
+        private string _url;
         private string _token;
         private string _userName;
         private string _password;
@@ -124,6 +125,12 @@ namespace GitHub.UI.ViewModels
         {
             get => _enterpriseUrl;
             set => SetAndRaisePropertyChanged(ref _enterpriseUrl, value);
+        }
+
+        public string Url
+        {
+            get => _url;
+            set => SetAndRaisePropertyChanged(ref _url, value);
         }
 
         public string OAuthModeTitle
