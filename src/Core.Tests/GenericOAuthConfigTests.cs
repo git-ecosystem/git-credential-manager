@@ -68,6 +68,33 @@ namespace GitCredentialManager.Tests
         }
 
         [Fact]
+        public void GenericOAuthConfig_TryGet_ManualEndpointsWithoutClientId_ReportsMissingSetting()
+        {
+            var settings = new TestSettings
+            {
+                RemoteUri = new Uri("https://example.com"),
+                GitConfiguration = new TestGitConfiguration
+                {
+                    Global =
+                    {
+                        ["credential.https://example.com.oauthAuthorizeEndpoint"] = ["/code/login/oauth/authorize"],
+                        ["credential.https://example.com.oauthTokenEndpoint"] = ["/code/login/oauth/access_token"],
+                    }
+                }
+            };
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https",
+                ["host"] = "example.com"
+            });
+
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                GenericOAuthConfig.TryGet(new NullTrace(), settings, request, out _));
+
+            Assert.Contains("oauthClientId", error.Message);
+        }
+
+        [Fact]
         public void GenericOAuthConfig_TryGet_Gitea()
         {
             var protocol = "https";
