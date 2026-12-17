@@ -5,6 +5,21 @@ authentication mechanisms to secure repositories they host.
 Git Credential Manager supports any generic OAuth2-based Git host by simply
 setting some configuration.
 
+## Gitea under a subpath
+
+GCM recognizes Gitea from the `Basic realm="Gitea"` challenge forwarded
+by Git and supplies the built-in client ID. For an instance hosted at
+`https://example.com/code`, let Git pass the repository path to
+GCM so it can locate both OAuth endpoints under that prefix:
+
+```shell
+git config --global credential.https://example.com/code.useHttpPath true
+```
+
+This also scopes stored credentials to each repository under that prefix.
+If the challenge is missing and you configure the endpoints manually,
+set `credential.oauthClientId` for the same URL as well.
+
 ## Registering an OAuth application
 
 In order to use GCM with a Git host that supports OAuth you must first have

@@ -19,6 +19,11 @@ namespace GitCredentialManager
                 trace.WriteLine($"Using universal Gitea OAuth configuration");
                 // https://docs.gitea.com/next/development/oauth2-provider?_highlight=oauth#pre-configured-applications
                 config.ClientId = WellKnown.GiteaClientId;
+                if (string.IsNullOrEmpty(request.Path))
+                {
+                    trace.WriteLine("Git supplied no path. For Gitea under a subpath, enable credential.useHttpPath for the instance URL.");
+                }
+
                 authzEndpointUri = CreateGiteaEndpointUri(remoteUri, WellKnown.GiteaAuthzEndpoint);
                 tokenEndpointUri = CreateGiteaEndpointUri(remoteUri, WellKnown.GiteaTokenEndpoint);
                 config.RedirectUri = WellKnown.LocalIPv4RedirectUri;
@@ -82,6 +87,12 @@ namespace GitCredentialManager
                     out string clientId))
             {
                 config.ClientId = clientId;
+            }
+
+            if (string.IsNullOrWhiteSpace(config.ClientId))
+            {
+                throw new InvalidOperationException(
+                    "OAuth endpoints are configured without a client ID. Set credential.oauthClientId for this URL.");
             }
 
             if (settings.TryGetSetting(
