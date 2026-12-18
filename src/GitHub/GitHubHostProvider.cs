@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
 using GitHub.Diagnostics;
 using GitCredentialManager;
@@ -108,7 +109,7 @@ namespace GitHub
             return response.Headers.Contains("X-GitHub-Request-Id");
         }
 
-        internal static /* for testing purposes */ string GetServiceName(GitRequest request)
+        internal /* for testing purposes */ string GetServiceName(GitRequest request)
         {
             // Get the remote URI without user information
             var baseUri = request.GetRemoteUri(includeUser: false);
@@ -116,13 +117,39 @@ namespace GitHub
             return GetServiceName(baseUri);
         }
 
-        private static string GetServiceName(Uri baseUri)
+        private string GetServiceName(Uri baseUri, bool defaultToHost = false)
         {
-            // Normalise the URI
-            string url = NormalizeUri(baseUri).AbsoluteUri;
+            Uri normalizedUri = NormalizeUri(baseUri);
 
-            // Trim trailing slash
-            return url.TrimEnd('/');
+            if (!_context.Settings.TryGetSetting(
+                    GitHubConstants.EnvironmentVariables.CredentialRing,
+                    Constants.GitConfiguration.Credential.SectionName,
+                    GitHubConstants.GitConfiguration.Credential.CredentialRing,
+                    out string ring))
+            {
+                // Account list/logout historically default to the GitHub.com host scope.
+                return defaultToHost && IsGitHubDotCom(baseUri)
+                    ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
+                    : normalizedUri.AbsoluteUri.TrimEnd('/');
+            }
+
+            var serviceUri = new UriBuilder(normalizedUri)
+            {
+                UserName = string.Empty,
+                Password = string.Empty,
+                Path = string.Empty,
+                Query = string.Empty,
+                Fragment = string.Empty,
+            };
+
+            if (ring.Length > 0)
+            {
+                // Separate rings from repository URLs, and preserve case even in case-insensitive stores.
+                serviceUri.Scheme = $"gcm-github-ring+{normalizedUri.Scheme}";
+                serviceUri.Path = Convert.ToHexString(Encoding.UTF8.GetBytes(ring));
+            }
+
+            return serviceUri.Uri.AbsoluteUri.TrimEnd('/');
         }
 
         public async Task<GitResponse> GetCredentialAsync(GitRequest request)

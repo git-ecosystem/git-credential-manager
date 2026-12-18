@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.CommandLine;
 using System.Threading.Tasks;
 using GitCredentialManager;
 using GitCredentialManager.Authentication.OAuth;
@@ -113,7 +114,214 @@ namespace GitHub.Tests
             });
 
             var provider = new GitHubHostProvider(new TestCommandContext());
-            Assert.Equal(expectedService, GitHubHostProvider.GetServiceName(request));
+            Assert.Equal(expectedService, provider.GetServiceName(request));
+        }
+
+        [Theory]
+        [InlineData(null, 2, "token-a", 1)]
+        [InlineData("", 1, "token-b", 0)]
+        [InlineData("work", 1, "token-b", 0)]
+        public async Task GitHubHostProvider_CredentialRing_StoreGetErase(
+            string ring, int storedCount, string expectedToken, int remainingCount)
+        {
+            var context = new TestCommandContext();
+            if (ring is not null)
+            {
+                context.Git.Configuration.Global["credential.gitHubCredentialRing"] = new[] {ring};
+            }
+
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+            var requestA = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/a.git",
+                ["username"] = "alice", ["password"] = "token-a",
+            });
+            var requestB = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/b.git",
+                ["username"] = "alice", ["password"] = "token-b",
+            });
+
+            await provider.StoreCredentialAsync(requestA);
+            await provider.StoreCredentialAsync(requestB);
+            Assert.Equal(storedCount, context.CredentialStore.Count);
+
+            GitResponse response = await provider.GetCredentialAsync(requestA);
+            Assert.Equal("alice", response.Credential.Account);
+            Assert.Equal(expectedToken, response.Credential.Password);
+
+            await provider.EraseCredentialAsync(requestA);
+            Assert.Equal(remainingCount, context.CredentialStore.Count);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("work")]
+        public async Task GitHubHostProvider_CredentialRing_EnumeratesSharedAccountsWithOriginalRemote(string ring)
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubCredentialRing"] = new[] {ring};
+            var remoteUri = new Uri("https://github.com/org/a.git");
+            var ghAuthMock = new Mock<IGitHubAuthentication>(MockBehavior.Strict);
+            ghAuthMock.Setup(x => x.SelectAccountAsync(remoteUri, new[] {"alice", "bob"}))
+                .ReturnsAsync("bob");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict), ghAuthMock.Object);
+
+            await provider.StoreCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/a.git",
+                ["username"] = "alice", ["password"] = "token-a",
+            }));
+            await provider.StoreCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/b.git",
+                ["username"] = "bob", ["password"] = "token-b",
+            }));
+
+            var response = await provider.GetCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/a.git",
+            }));
+
+            Assert.Equal("bob", response.Credential.Account);
+            Assert.Equal("token-b", response.Credential.Password);
+            ghAuthMock.VerifyAll();
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_CredentialRing_EmptyReusesHostCredentialAndHonorsUser()
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubCredentialRing"] = new[] {string.Empty};
+            context.CredentialStore.Add("https://github.com", "alice", "token-a");
+            context.CredentialStore.Add("https://github.com", "bob", "token-b");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+
+            var response = await provider.GetCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "bob",
+            }));
+
+            Assert.Equal("bob", response.Credential.Account);
+            Assert.Equal("token-b", response.Credential.Password);
+        }
+
+        [Theory]
+        [InlineData("work", "Work", "github.com", "https")]
+        [InlineData("work", "work", "github.example.com", "https")]
+        [InlineData("work", "work", "github.com:8443", "https")]
+        [InlineData("work", "work", "github.com", "http")]
+        [InlineData("work", "", "github.com", "https")]
+        [InlineData("work", null, "github.com", "https")]
+        [InlineData("work/team", "work%2Fteam", "github.com", "https")]
+        [InlineData("work/team", "work\\team", "github.com", "https")]
+        [InlineData("work team", "work+team", "github.com", "https")]
+        [InlineData("\u00e9", "\u00c9", "github.com", "https")]
+        public async Task GitHubHostProvider_CredentialRing_IsolatesOtherRingsAndAuthorities(
+            string firstRing, string secondRing, string secondHost, string secondProtocol)
+        {
+            var context = new TestCommandContext();
+            var provider = new GitHubHostProvider(context);
+            var first = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "alice", ["password"] = "first-token",
+            });
+            var second = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = secondProtocol, ["host"] = secondHost, ["path"] = "org/repo.git",
+                ["username"] = "alice", ["password"] = "second-token",
+            });
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CredentialRing] = firstRing;
+            await provider.StoreCredentialAsync(first);
+            if (secondRing is null)
+            {
+                context.Environment.Variables.Remove(GitHubConstants.EnvironmentVariables.CredentialRing);
+            }
+            else
+            {
+                context.Environment.Variables[GitHubConstants.EnvironmentVariables.CredentialRing] = secondRing;
+            }
+            await provider.StoreCredentialAsync(second);
+            await provider.EraseCredentialAsync(second);
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CredentialRing] = firstRing;
+
+            var response = await provider.GetCredentialAsync(first);
+            Assert.Equal("first-token", response.Credential.Password);
+            Assert.Equal(1, context.CredentialStore.Count);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("work")]
+        public async Task GitHubHostProvider_CredentialRing_CommandsHonorUrlScope(string ring)
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubCredentialRing"] = new[] {"personal"};
+            context.Git.Configuration.Global["credential.https://github.com/org.gitHubCredentialRing"] = new[] {ring};
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "login --url https://github.com/org/a.git --username alice --pat dummy-token"));
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "list --url https://github.com/org/b.git"));
+            Assert.Contains("alice", context.Console.WrittenMessages);
+
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/b.git",
+                ["username"] = "alice",
+            });
+            context.Settings.RemoteUri = request.GetRemoteUri();
+            Assert.Equal("dummy-token", (await provider.GetCredentialAsync(request)).Credential.Password);
+
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "logout alice --url https://github.com/org/b.git"));
+            Assert.Equal(0, context.CredentialStore.Count);
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_CredentialRing_UnsetPreservesAccountCommandHostScope()
+        {
+            var context = new TestCommandContext();
+            context.CredentialStore.Add("https://github.com", "alice", "host-token");
+            context.CredentialStore.Add("https://github.com/org/repo.git", "bob", "repo-token");
+            var provider = new GitHubHostProvider(context);
+
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "list --url https://github.com/org/repo.git"));
+            Assert.Contains("alice", context.Console.WrittenMessages);
+            Assert.DoesNotContain("bob", context.Console.WrittenMessages);
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "logout alice --url https://github.com/org/repo.git"));
+            Assert.True(context.CredentialStore.Contains("https://github.com/org/repo.git", "bob"));
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_CredentialRing_EmptyEnvironmentOverridesNamedConfiguration()
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubCredentialRing"] = new[] {"work"};
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CredentialRing] = string.Empty;
+            context.CredentialStore.Add("https://github.com", "alice", "host-token");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+
+            var response = await provider.GetCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+            }));
+
+            Assert.Equal("host-token", response.Credential.Password);
         }
 
 

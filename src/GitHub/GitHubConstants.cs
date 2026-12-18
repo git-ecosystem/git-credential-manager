@@ -73,6 +73,7 @@ namespace GitHub
             public const string DevOAuthClientSecret = "GCM_DEV_GITHUB_CLIENTSECRET";
             public const string DevOAuthRedirectUri = "GCM_DEV_GITHUB_REDIRECTURI";
             public const string AccountFiltering = "GCM_GITHUB_ACCOUNTFILTERING";
+            public const string CredentialRing = "GCM_GITHUB_CREDENTIALRING";
         }
 
         public static class GitConfiguration
@@ -85,6 +86,7 @@ namespace GitHub
                 public const string DevOAuthClientSecret = "gitHubDevClientSecret";
                 public const string DevOAuthRedirectUri = "gitHubDevRedirectUri";
                 public const string AccountFiltering = "githubAccountFiltering";
+                public const string CredentialRing = "gitHubCredentialRing";
             }
         }
     }

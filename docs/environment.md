@@ -681,6 +681,36 @@ export GCM_GITHUB_AUTHMODES="oauth,basic"
 
 ---
 
+### GCM_GITHUB_CREDENTIALRING
+
+Override the GitHub credential ring for this process. Takes precedence over
+`credential.gitHubCredentialRing`, including URL-scoped settings.
+
+When unset, the Git configuration determines the ring. A non-empty value selects
+a named ring; an explicitly empty value selects the default host-level pool on
+platforms that preserve empty environment variables. On Windows, use an empty Git
+configuration value for the default pool: `SET GCM_GITHUB_CREDENTIALRING=` removes
+the variable rather than providing an empty value.
+
+#### Windows
+
+```batch
+SET GCM_GITHUB_CREDENTIALRING=work
+```
+
+#### macOS/Linux
+
+```bash
+export GCM_GITHUB_CREDENTIALRING=work
+```
+
+When invoking Windows GCM from WSL, register `GCM_GITHUB_CREDENTIALRING` in
+`WSLENV` to forward it across the process boundary, preserving other entries.
+
+**Also see: [credential.gitHubCredentialRing][credential-githubcredentialring]**
+
+---
+
 ### GCM_GITLAB_AUTHMODES
 
 Override the available authentication modes presented during GitLab
@@ -1459,6 +1489,7 @@ Defaults to disabled.
 [credential-dpapi-store-path]: configuration.md#credentialdpapistorepath
 [credential-githubaccountfiltering]: configuration.md#credentialgitHubAccountFiltering
 [credential-githubauthmodes]: configuration.md#credentialgitHubAuthModes
+[credential-githubcredentialring]: configuration.md#credentialgitHubCredentialRing
 [credential-gitlabauthmodes]: configuration.md#credentialgitLabAuthModes
 [credential-guiprompt]: configuration.md#credentialguiprompt
 [credential-guisoftwarerendering]: configuration.md#credentialguisoftwarerendering
