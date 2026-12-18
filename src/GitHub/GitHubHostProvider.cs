@@ -108,7 +108,7 @@ namespace GitHub
             return response.Headers.Contains("X-GitHub-Request-Id");
         }
 
-        internal static /* for testing purposes */ string GetServiceName(GitRequest request)
+        internal /* for testing purposes */ string GetServiceName(GitRequest request)
         {
             // Get the remote URI without user information
             var baseUri = request.GetRemoteUri(includeUser: false);
@@ -116,13 +116,52 @@ namespace GitHub
             return GetServiceName(baseUri);
         }
 
-        private static string GetServiceName(Uri baseUri)
+        private string GetServiceName(Uri baseUri, bool defaultToHost = false)
         {
-            // Normalise the URI
-            string url = NormalizeUri(baseUri).AbsoluteUri;
+            Uri normalizedUri = NormalizeUri(baseUri);
 
-            // Trim trailing slash
-            return url.TrimEnd('/');
+            bool useHostCache = _context.Settings.TryGetSetting(
+                GitHubConstants.EnvironmentVariables.CachePathOverrideHost,
+                null, null, out string hostOverride) &&
+                (hostOverride.ToBooleany() ?? throw new ArgumentException(
+                    $"{GitHubConstants.EnvironmentVariables.CachePathOverrideHost} must be a boolean value."));
+            string cachePath = string.Empty;
+
+            if (!useHostCache && !_context.Settings.TryGetSetting(
+                    GitHubConstants.EnvironmentVariables.CachePathOverride,
+                    Constants.GitConfiguration.Credential.SectionName,
+                    GitHubConstants.GitConfiguration.Credential.CachePathOverride,
+                    out cachePath))
+            {
+                // Account list/logout historically default to the GitHub.com host scope.
+                return defaultToHost && IsGitHubDotCom(baseUri)
+                    ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
+                    : normalizedUri.AbsoluteUri.TrimEnd('/');
+            }
+
+            string decodedPath = Uri.UnescapeDataString(cachePath);
+            string[] pathSegments = decodedPath.Split('/');
+            if (cachePath.Length > 0 &&
+                (!Uri.IsWellFormedUriString(cachePath, UriKind.Relative) ||
+                 decodedPath.IndexOfAny(new[] {'\\', ':', '?', '#'}) >= 0 ||
+                 decodedPath.Any(char.IsControl) ||
+                 pathSegments.Length > 2 ||
+                 pathSegments.Any(x => x.Length == 0 || x == "." || x == "..")))
+            {
+                throw new ArgumentException(
+                    "GitHub cache path override must be empty or a relative path with one or two non-empty segments, excluding '.' and '..'.");
+            }
+
+            var serviceUri = new UriBuilder(normalizedUri)
+            {
+                UserName = string.Empty,
+                Password = string.Empty,
+                Path = cachePath,
+                Query = string.Empty,
+                Fragment = string.Empty,
+            };
+
+            return serviceUri.Uri.AbsoluteUri.TrimEnd('/');
         }
 
         public async Task<GitResponse> GetCredentialAsync(GitRequest request)

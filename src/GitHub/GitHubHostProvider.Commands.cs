@@ -62,9 +62,9 @@ public partial class GitHubHostProvider : ICommandProvider
 
     private void ListAccounts(Uri url)
     {
-        string service = url is null || IsGitHubDotCom(url)
-            ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
-            : GetServiceName(url);
+        url ??= new Uri($"https://{GitHubConstants.GitHubBaseUrlHost}");
+        _context.Settings.RemoteUri = url;
+        string service = GetServiceName(url, defaultToHost: true);
 
         IList<string> accounts = _context.CredentialStore.GetAccounts(service);
 
@@ -78,6 +78,7 @@ public partial class GitHubHostProvider : ICommandProvider
     {
         // Default to GitHub.com
         url ??= new Uri($"https://{GitHubConstants.GitHubBaseUrlHost}");
+        _context.Settings.RemoteUri = url;
 
         // Prefer the username specified on the command-line
         userName ??= url.GetUserName();
@@ -127,9 +128,9 @@ public partial class GitHubHostProvider : ICommandProvider
 
     private Task<int> RemoveAccount(string account, Uri url)
     {
-        string service = url is null || IsGitHubDotCom(url)
-            ? $"https://{GitHubConstants.GitHubBaseUrlHost}"
-            : GetServiceName(url);
+        url ??= new Uri($"https://{GitHubConstants.GitHubBaseUrlHost}");
+        _context.Settings.RemoteUri = url;
+        string service = GetServiceName(url, defaultToHost: true);
 
         bool result = _context.CredentialStore.Remove(service, account);
 
