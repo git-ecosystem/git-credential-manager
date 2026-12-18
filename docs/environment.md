@@ -687,10 +687,14 @@ Override the GitHub credential-cache path for this process. Takes precedence ove
 `credential.gitHubCachePathOverride`, including URL-scoped settings.
 
 When unset, the Git configuration determines the override. A non-empty value
-supplies the cache path; an explicitly empty value selects the existing
-host-level credentials on platforms that preserve empty environment variables.
-On Windows, use an empty Git configuration value for host-level credentials:
-`SET GCM_GITHUB_CACHEPATHOVERRIDE=` removes the variable rather than providing an
+supplies the cache path; an explicitly empty value selects an empty host-level
+cache path. This selects the cache key whether credentials already exist or
+normal authentication is needed.
+
+For host-level selection without relying on an empty environment variable, use
+`GCM_GITHUB_CACHEPATHOVERRIDE_HOST=1`. When enabled, that flag takes precedence
+over this variable and Git configuration. In `cmd.exe`,
+`SET GCM_GITHUB_CACHEPATHOVERRIDE=` removes the variable instead of setting an
 empty value.
 
 #### Windows
@@ -707,6 +711,42 @@ export GCM_GITHUB_CACHEPATHOVERRIDE=work
 
 When invoking Windows GCM from WSL, register `GCM_GITHUB_CACHEPATHOVERRIDE` in
 `WSLENV` to forward it across the process boundary, preserving other entries.
+
+**Also see: [credential.gitHubCachePathOverride][credential-githubcachepathoverride]**
+
+---
+
+### GCM_GITHUB_CACHEPATHOVERRIDE_HOST
+
+Set to `1`, `true`, `on`, or `yes` to use an empty GitHub credential-cache path,
+selecting the host-level cache key. This avoids shell-specific handling of empty
+environment variables.
+
+When enabled, this flag takes precedence over `GCM_GITHUB_CACHEPATHOVERRIDE` and
+`credential.gitHubCachePathOverride`, including URL-scoped settings. It applies
+to credential lookup, account enumeration, storage, erasure, and
+`github login/list/logout`.
+
+When unset or set to `0`, `false`, `off`, or `no`, the flag has no effect on
+cache-path selection. Boolean values are case-insensitive. Other values,
+including an explicitly empty value, produce an error.
+
+#### Windows
+
+```batch
+SET GCM_GITHUB_CACHEPATHOVERRIDE_HOST=1
+```
+
+In PowerShell: `$env:GCM_GITHUB_CACHEPATHOVERRIDE_HOST = '1'`.
+
+#### macOS/Linux
+
+```bash
+export GCM_GITHUB_CACHEPATHOVERRIDE_HOST=1
+```
+
+When invoking Windows GCM from WSL, register `GCM_GITHUB_CACHEPATHOVERRIDE_HOST`
+in `WSLENV` to forward it across the process boundary, preserving other entries.
 
 **Also see: [credential.gitHubCachePathOverride][credential-githubcachepathoverride]**
 

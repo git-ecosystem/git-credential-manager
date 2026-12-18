@@ -402,6 +402,123 @@ namespace GitHub.Tests
             Assert.Equal("host-token", response.Credential.Password);
         }
 
+        [Theory]
+        [InlineData("1", null, null)]
+        [InlineData("true", "configured", null)]
+        [InlineData("1", "configured", "work")]
+        [InlineData("1", "../invalid-config", "../invalid-env")]
+        public async Task GitHubHostProvider_CachePathOverride_HostFlagOverridesOtherSources(
+            string hostFlag, string configuredPath, string environmentPath)
+        {
+            var context = new TestCommandContext();
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverrideHost] = hostFlag;
+            if (configuredPath is not null)
+            {
+                context.Git.Configuration.Global["credential.gitHubCachePathOverride"] = new[] {configuredPath};
+            }
+            if (environmentPath is not null)
+            {
+                context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverride] = environmentPath;
+            }
+            context.CredentialStore.Add("https://github.com", "alice", "host-token");
+            context.CredentialStore.Add("https://github.com/configured", "alice", "config-token");
+            context.CredentialStore.Add("https://github.com/work", "alice", "env-token");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "alice", ["password"] = "updated-host-token",
+            });
+
+            Assert.Equal("host-token", (await provider.GetCredentialAsync(request)).Credential.Password);
+            await provider.StoreCredentialAsync(request);
+            Assert.Equal("updated-host-token", (await provider.GetCredentialAsync(request)).Credential.Password);
+            await provider.EraseCredentialAsync(request);
+            Assert.False(context.CredentialStore.Contains("https://github.com", "alice"));
+            Assert.True(context.CredentialStore.Contains("https://github.com/configured", "alice"));
+            Assert.True(context.CredentialStore.Contains("https://github.com/work", "alice"));
+        }
+
+        [Theory]
+        [InlineData(null, null, null, "https://github.com/org/repo.git")]
+        [InlineData("0", "configured", null, "https://github.com/configured")]
+        [InlineData("false", "configured", "work", "https://github.com/work")]
+        public async Task GitHubHostProvider_CachePathOverride_HostFlagDisabledPreservesPathSelection(
+            string hostFlag, string configuredPath, string environmentPath, string service)
+        {
+            var context = new TestCommandContext();
+            if (hostFlag is not null)
+            {
+                context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverrideHost] = hostFlag;
+            }
+            if (configuredPath is not null)
+            {
+                context.Git.Configuration.Global["credential.gitHubCachePathOverride"] = new[] {configuredPath};
+            }
+            if (environmentPath is not null)
+            {
+                context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverride] = environmentPath;
+            }
+            context.CredentialStore.Add(service, "alice", "path-token");
+            context.CredentialStore.Add("https://github.com", "alice", "host-token");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "alice",
+            });
+
+            Assert.Equal("path-token", (await provider.GetCredentialAsync(request)).Credential.Password);
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_CachePathOverride_HostFlagAppliesToAccountCommands()
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubCachePathOverride"] = new[] {"configured"};
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverride] = "work";
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverrideHost] = "1";
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "login --url https://github.com/org/a.git --username alice --pat dummy-token"));
+            Assert.True(context.CredentialStore.Contains("https://github.com", "alice"));
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "list --url https://github.com/org/b.git"));
+            Assert.Contains("alice", context.Console.WrittenMessages);
+            Assert.Equal(0, await provider.CreateCommand().InvokeAsync(
+                "logout alice --url https://github.com/org/b.git"));
+            Assert.Equal(0, context.CredentialStore.Count);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("invalid")]
+        public async Task GitHubHostProvider_CachePathOverride_HostFlagRejectsInvalidBoolean(string value)
+        {
+            var context = new TestCommandContext();
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.CachePathOverrideHost] = value;
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "alice", ["password"] = "new-token",
+            });
+
+            await Assert.ThrowsAsync<ArgumentException>(() => provider.GetCredentialAsync(request));
+            await Assert.ThrowsAsync<ArgumentException>(() => provider.StoreCredentialAsync(request));
+            await Assert.ThrowsAsync<ArgumentException>(() => provider.EraseCredentialAsync(request));
+            Assert.Equal(0, context.CredentialStore.Count);
+        }
+
 
         [Theory]
         [InlineData("https://example.com", "browser", AuthenticationModes.Browser)]

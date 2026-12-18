@@ -120,11 +120,18 @@ namespace GitHub
         {
             Uri normalizedUri = NormalizeUri(baseUri);
 
-            if (!_context.Settings.TryGetSetting(
+            bool useHostCache = _context.Settings.TryGetSetting(
+                GitHubConstants.EnvironmentVariables.CachePathOverrideHost,
+                null, null, out string hostOverride) &&
+                (hostOverride.ToBooleany() ?? throw new ArgumentException(
+                    $"{GitHubConstants.EnvironmentVariables.CachePathOverrideHost} must be a boolean value."));
+            string cachePath = string.Empty;
+
+            if (!useHostCache && !_context.Settings.TryGetSetting(
                     GitHubConstants.EnvironmentVariables.CachePathOverride,
                     Constants.GitConfiguration.Credential.SectionName,
                     GitHubConstants.GitConfiguration.Credential.CachePathOverride,
-                    out string cachePath))
+                    out cachePath))
             {
                 // Account list/logout historically default to the GitHub.com host scope.
                 return defaultToHost && IsGitHubDotCom(baseUri)

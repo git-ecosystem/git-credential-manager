@@ -74,6 +74,7 @@ namespace GitHub
             public const string DevOAuthRedirectUri = "GCM_DEV_GITHUB_REDIRECTURI";
             public const string AccountFiltering = "GCM_GITHUB_ACCOUNTFILTERING";
             public const string CachePathOverride = "GCM_GITHUB_CACHEPATHOVERRIDE";
+            public const string CachePathOverrideHost = "GCM_GITHUB_CACHEPATHOVERRIDE_HOST";
         }
 
         public static class GitConfiguration
