@@ -522,58 +522,67 @@ git config --global credential.gitHubAuthModes "oauth,basic"
 
 ---
 
-### credential.gitHubCredentialRing
+### credential.gitHubCachePathOverride
 
-A credential ring groups cached credentials under a credential-store service
-name. This setting overrides which ring the GitHub provider uses, independently
-of the repository path supplied by Git. Applies to GitHub.com and GitHub
-Enterprise.
+Override the path in the GitHub provider's credential-cache service name,
+independently of the repository path supplied by Git. Applies to GitHub.com and
+GitHub Enterprise.
 
-Value|Credential ring
+Value|Cached credential path
 -|-
-_(unset)_|Preserve the implicit URL-based ring: use the supplied repository URL, including its path when `credential.useHttpPath` is enabled.
-Empty string|Use the default host-level ring, reusing existing host-level entries.
-Non-empty string|Use a named ring shared by repositories configured with the same ring on the same host, port, and protocol.
+_(unset)_|Preserve existing behavior, including the repository path when `credential.useHttpPath` is enabled.
+Empty string|Use an empty cache path, reusing existing host-level credentials.
+Non-empty string|Use this cache path instead of the repository path.
 
-Ring names are case-sensitive. Named rings are separate from the default
-host-level ring and implicit path-based rings. They do not automatically import
-existing credentials. Changing or unsetting the ring does not delete or migrate
+The value must be empty or a relative path with one or two non-empty segments,
+like `work` or `org/repo.git`. Rooted paths, deeper paths, `.` or `..` segments,
+backslashes, URLs, query strings, and fragments are not accepted. Encoded forms
+are checked too. Invalid values produce an error instead of falling back to
+another cache path.
+
+The override uses the existing URI normalization and credential-store path
+matching rules. For example, `org/repo.git` selects the same credentials as the
+implicit cache path for `https://github.com/org/repo.git`. It does not create a
+separate namespace. Changing or unsetting the override does not delete or migrate
 cached entries.
 
-The ring controls account enumeration, credential lookup, storage, and erasure.
-A supplied username still selects an account within that ring. Without a
-username, GCM enumerates accounts in the ring and selects or prompts as usual.
-Rings do not change a token's GitHub permissions or test which account has access.
+The path need not name an existing repository or directory. If no credentials
+exist at that cache path, GCM follows its normal authentication and storage flow.
+
+The cache path controls account enumeration, credential lookup, storage, and
+erasure. A supplied username still selects an account at that cache path.
+Without a username, GCM enumerates accounts there and selects or prompts as usual.
+This does not change a token's GitHub permissions or test which account has access.
 The existing `credential.namespace` setting remains an additional storage prefix.
 
 The full remote URL is retained for authentication and account-selection prompts;
 this setting does not itself change what a prompt displays. `github login`,
 `github list`, and `github logout` also honor the setting. Supply `--url` with
-the repository URL when using repository- or organization-scoped ring settings.
+the repository URL when using repository- or organization-scoped overrides.
 
 #### Example
 
-Keep repository paths available while sharing the default host-level ring:
+Keep repository paths available while reusing existing host-level credentials:
 
 ```shell
 git config --global credential.https://github.com.useHttpPath true
-git config --global credential.https://github.com.gitHubCredentialRing ""
+git config --global credential.https://github.com.gitHubCachePathOverride ""
 ```
 
-Give two organizations a separate, shared ring:
+Use the same cache path for two organizations:
 
 ```shell
-git config --global credential.https://github.com/org-a.gitHubCredentialRing work
-git config --global credential.https://github.com/org-b.gitHubCredentialRing work
+git config --global credential.https://github.com/org-a.gitHubCachePathOverride work
+git config --global credential.https://github.com/org-b.gitHubCachePathOverride work
 ```
 
-For URL-scoped ring settings, Git must supply the relevant path; normally this
+For URL-scoped overrides, Git must supply the relevant path; normally this
 requires `credential.useHttpPath=true`. Configure the Git installation GCM reads.
 When WSL Git invokes Windows GCM, an arbitrary setting in WSL's Git configuration
 is not automatically passed through Git's credential protocol. Configure the
 Windows-side Git setting or explicitly forward the environment variable.
 
-**Also see: [GCM_GITHUB_CREDENTIALRING][gcm-github-credentialring]**
+**Also see: [GCM_GITHUB_CACHEPATHOVERRIDE][gcm-github-cachepathoverride]**
 
 ---
 
@@ -1294,7 +1303,7 @@ Defaults to disabled.
 [gcm-dpapi-store-path]: environment.md#GCM_DPAPI_STORE_PATH
 [gcm-github-accountfiltering]: environment.md#GCM_GITHUB_ACCOUNTFILTERING
 [gcm-github-authmodes]: environment.md#GCM_GITHUB_AUTHMODES
-[gcm-github-credentialring]: environment.md#GCM_GITHUB_CREDENTIALRING
+[gcm-github-cachepathoverride]: environment.md#GCM_GITHUB_CACHEPATHOVERRIDE
 [gcm-gitlab-authmodes]:environment.md#GCM_GITLAB_AUTHMODES
 [gcm-gui-prompt]: environment.md#GCM_GUI_PROMPT
 [gcm-gui-software-rendering]: environment.md#GCM_GUI_SOFTWARE_RENDERING

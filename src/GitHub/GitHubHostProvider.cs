@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
-using System.Text;
 using System.Threading.Tasks;
 using GitHub.Diagnostics;
 using GitCredentialManager;
@@ -122,10 +121,10 @@ namespace GitHub
             Uri normalizedUri = NormalizeUri(baseUri);
 
             if (!_context.Settings.TryGetSetting(
-                    GitHubConstants.EnvironmentVariables.CredentialRing,
+                    GitHubConstants.EnvironmentVariables.CachePathOverride,
                     Constants.GitConfiguration.Credential.SectionName,
-                    GitHubConstants.GitConfiguration.Credential.CredentialRing,
-                    out string ring))
+                    GitHubConstants.GitConfiguration.Credential.CachePathOverride,
+                    out string cachePath))
             {
                 // Account list/logout historically default to the GitHub.com host scope.
                 return defaultToHost && IsGitHubDotCom(baseUri)
@@ -133,21 +132,27 @@ namespace GitHub
                     : normalizedUri.AbsoluteUri.TrimEnd('/');
             }
 
+            string decodedPath = Uri.UnescapeDataString(cachePath);
+            string[] pathSegments = decodedPath.Split('/');
+            if (cachePath.Length > 0 &&
+                (!Uri.IsWellFormedUriString(cachePath, UriKind.Relative) ||
+                 decodedPath.IndexOfAny(new[] {'\\', ':', '?', '#'}) >= 0 ||
+                 decodedPath.Any(char.IsControl) ||
+                 pathSegments.Length > 2 ||
+                 pathSegments.Any(x => x.Length == 0 || x == "." || x == "..")))
+            {
+                throw new ArgumentException(
+                    "GitHub cache path override must be empty or a relative path with one or two non-empty segments, excluding '.' and '..'.");
+            }
+
             var serviceUri = new UriBuilder(normalizedUri)
             {
                 UserName = string.Empty,
                 Password = string.Empty,
-                Path = string.Empty,
+                Path = cachePath,
                 Query = string.Empty,
                 Fragment = string.Empty,
             };
-
-            if (ring.Length > 0)
-            {
-                // Separate rings from repository URLs, and preserve case even in case-insensitive stores.
-                serviceUri.Scheme = $"gcm-github-ring+{normalizedUri.Scheme}";
-                serviceUri.Path = Convert.ToHexString(Encoding.UTF8.GetBytes(ring));
-            }
 
             return serviceUri.Uri.AbsoluteUri.TrimEnd('/');
         }

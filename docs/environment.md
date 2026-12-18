@@ -681,33 +681,34 @@ export GCM_GITHUB_AUTHMODES="oauth,basic"
 
 ---
 
-### GCM_GITHUB_CREDENTIALRING
+### GCM_GITHUB_CACHEPATHOVERRIDE
 
-Override the GitHub credential ring for this process. Takes precedence over
-`credential.gitHubCredentialRing`, including URL-scoped settings.
+Override the GitHub credential-cache path for this process. Takes precedence over
+`credential.gitHubCachePathOverride`, including URL-scoped settings.
 
-When unset, the Git configuration determines the ring. A non-empty value selects
-a named ring; an explicitly empty value selects the default host-level ring on
-platforms that preserve empty environment variables. On Windows, use an empty Git
-configuration value for the default ring: `SET GCM_GITHUB_CREDENTIALRING=` removes
-the variable rather than providing an empty value.
+When unset, the Git configuration determines the override. A non-empty value
+supplies the cache path; an explicitly empty value selects the existing
+host-level credentials on platforms that preserve empty environment variables.
+On Windows, use an empty Git configuration value for host-level credentials:
+`SET GCM_GITHUB_CACHEPATHOVERRIDE=` removes the variable rather than providing an
+empty value.
 
 #### Windows
 
 ```batch
-SET GCM_GITHUB_CREDENTIALRING=work
+SET GCM_GITHUB_CACHEPATHOVERRIDE=work
 ```
 
 #### macOS/Linux
 
 ```bash
-export GCM_GITHUB_CREDENTIALRING=work
+export GCM_GITHUB_CACHEPATHOVERRIDE=work
 ```
 
-When invoking Windows GCM from WSL, register `GCM_GITHUB_CREDENTIALRING` in
+When invoking Windows GCM from WSL, register `GCM_GITHUB_CACHEPATHOVERRIDE` in
 `WSLENV` to forward it across the process boundary, preserving other entries.
 
-**Also see: [credential.gitHubCredentialRing][credential-githubcredentialring]**
+**Also see: [credential.gitHubCachePathOverride][credential-githubcachepathoverride]**
 
 ---
 
@@ -1489,7 +1490,7 @@ Defaults to disabled.
 [credential-dpapi-store-path]: configuration.md#credentialdpapistorepath
 [credential-githubaccountfiltering]: configuration.md#credentialgitHubAccountFiltering
 [credential-githubauthmodes]: configuration.md#credentialgitHubAuthModes
-[credential-githubcredentialring]: configuration.md#credentialgitHubCredentialRing
+[credential-githubcachepathoverride]: configuration.md#credentialgitHubCachePathOverride
 [credential-gitlabauthmodes]: configuration.md#credentialgitLabAuthModes
 [credential-guiprompt]: configuration.md#credentialguiprompt
 [credential-guisoftwarerendering]: configuration.md#credentialguisoftwarerendering
