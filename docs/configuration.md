@@ -524,18 +524,21 @@ git config --global credential.gitHubAuthModes "oauth,basic"
 
 ### credential.gitHubCredentialRing
 
-Override how the GitHub provider groups cached credentials, independently of the
-repository path supplied by Git. Applies to GitHub.com and GitHub Enterprise.
+A credential ring groups cached credentials under a credential-store service
+name. This setting overrides which ring the GitHub provider uses, independently
+of the repository path supplied by Git. Applies to GitHub.com and GitHub
+Enterprise.
 
-Value|Credential storage and account selection
+Value|Credential ring
 -|-
-_(unset)_|Preserve existing behavior: use the supplied repository URL, including its path when `credential.useHttpPath` is enabled.
-Empty string|Use the default host-level credential pool, reusing existing host-level entries.
-Non-empty string|Use a named credential pool shared by repositories configured with the same ring on the same host, port, and protocol.
+_(unset)_|Preserve the implicit URL-based ring: use the supplied repository URL, including its path when `credential.useHttpPath` is enabled.
+Empty string|Use the default host-level ring, reusing existing host-level entries.
+Non-empty string|Use a named ring shared by repositories configured with the same ring on the same host, port, and protocol.
 
-Ring names are case-sensitive. Named rings are separate from the default pool
-and repository-path pools. They do not automatically import existing credentials.
-Changing or unsetting the ring does not delete or migrate cached entries.
+Ring names are case-sensitive. Named rings are separate from the default
+host-level ring and implicit path-based rings. They do not automatically import
+existing credentials. Changing or unsetting the ring does not delete or migrate
+cached entries.
 
 The ring controls account enumeration, credential lookup, storage, and erasure.
 A supplied username still selects an account within that ring. Without a
@@ -550,7 +553,7 @@ the repository URL when using repository- or organization-scoped ring settings.
 
 #### Example
 
-Keep repository paths available while sharing the existing host-level pool:
+Keep repository paths available while sharing the default host-level ring:
 
 ```shell
 git config --global credential.https://github.com.useHttpPath true

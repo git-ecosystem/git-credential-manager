@@ -687,9 +687,9 @@ Override the GitHub credential ring for this process. Takes precedence over
 `credential.gitHubCredentialRing`, including URL-scoped settings.
 
 When unset, the Git configuration determines the ring. A non-empty value selects
-a named ring; an explicitly empty value selects the default host-level pool on
+a named ring; an explicitly empty value selects the default host-level ring on
 platforms that preserve empty environment variables. On Windows, use an empty Git
-configuration value for the default pool: `SET GCM_GITHUB_CREDENTIALRING=` removes
+configuration value for the default ring: `SET GCM_GITHUB_CREDENTIALRING=` removes
 the variable rather than providing an empty value.
 
 #### Windows
