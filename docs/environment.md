@@ -681,6 +681,28 @@ export GCM_GITHUB_AUTHMODES="oauth,basic"
 
 ---
 
+### GCM_GITHUB_USEHOSTCACHE
+
+Override `credential.gitHubUseHostCache`, including URL-scoped settings.
+Set to `true` to use host-level cached credentials while retaining repository
+context. When unset, Git configuration determines the behavior.
+
+#### Windows
+
+```batch
+SET GCM_GITHUB_USEHOSTCACHE=true
+```
+
+#### macOS/Linux
+
+```bash
+export GCM_GITHUB_USEHOSTCACHE=true
+```
+
+**Also see: [credential.gitHubUseHostCache][credential-githubusehostcache]**
+
+---
+
 ### GCM_GITLAB_AUTHMODES
 
 Override the available authentication modes presented during GitLab
@@ -1459,6 +1481,7 @@ Defaults to disabled.
 [credential-dpapi-store-path]: configuration.md#credentialdpapistorepath
 [credential-githubaccountfiltering]: configuration.md#credentialgitHubAccountFiltering
 [credential-githubauthmodes]: configuration.md#credentialgitHubAuthModes
+[credential-githubusehostcache]: configuration.md#credentialgitHubUseHostCache
 [credential-gitlabauthmodes]: configuration.md#credentialgitLabAuthModes
 [credential-guiprompt]: configuration.md#credentialguiprompt
 [credential-guisoftwarerendering]: configuration.md#credentialguisoftwarerendering

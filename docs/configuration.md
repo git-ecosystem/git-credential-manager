@@ -522,6 +522,25 @@ git config --global credential.gitHubAuthModes "oauth,basic"
 
 ---
 
+### credential.gitHubUseHostCache
+
+Allow Git's credential-helper flow to enumerate and reuse existing host-level
+cached accounts even when Git supplies a repository path.
+This retains repository context without isolating accounts by repository path.
+Applies to GitHub.com and GitHub Enterprise.
+Defaults to false.
+
+#### Example
+
+```shell
+git config --global credential.https://github.com.useHttpPath true
+git config --global credential.https://github.com.gitHubUseHostCache true
+```
+
+**Also see: [GCM_GITHUB_USEHOSTCACHE][gcm-github-usehostcache]**
+
+---
+
 ### credential.gitLabAuthModes
 
 Override the available authentication modes presented during GitLab
@@ -1239,6 +1258,7 @@ Defaults to disabled.
 [gcm-dpapi-store-path]: environment.md#GCM_DPAPI_STORE_PATH
 [gcm-github-accountfiltering]: environment.md#GCM_GITHUB_ACCOUNTFILTERING
 [gcm-github-authmodes]: environment.md#GCM_GITHUB_AUTHMODES
+[gcm-github-usehostcache]: environment.md#GCM_GITHUB_USEHOSTCACHE
 [gcm-gitlab-authmodes]:environment.md#GCM_GITLAB_AUTHMODES
 [gcm-gui-prompt]: environment.md#GCM_GUI_PROMPT
 [gcm-gui-software-rendering]: environment.md#GCM_GUI_SOFTWARE_RENDERING
