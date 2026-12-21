@@ -108,10 +108,28 @@ namespace GitHub
             return response.Headers.Contains("X-GitHub-Request-Id");
         }
 
-        internal static /* for testing purposes */ string GetServiceName(GitRequest request)
+        internal /* for testing purposes */ string GetServiceName(GitRequest request)
         {
             // Get the remote URI without user information
             var baseUri = request.GetRemoteUri(includeUser: false);
+
+            bool useHostCache = _context.Settings.TryGetSetting(
+                GitHubConstants.EnvironmentVariables.UseHostCache,
+                Constants.GitConfiguration.Credential.SectionName,
+                GitHubConstants.GitConfiguration.Credential.UseHostCache,
+                out string value) &&
+                (value.ToBooleany() ?? throw new ArgumentException(
+                    "GitHub useHostCache must be a boolean value."));
+
+            if (useHostCache)
+            {
+                baseUri = new UriBuilder(baseUri)
+                {
+                    Path = string.Empty,
+                    Query = string.Empty,
+                    Fragment = string.Empty,
+                }.Uri;
+            }
 
             return GetServiceName(baseUri);
         }
@@ -182,7 +200,7 @@ namespace GitHub
 
                 // No existing credential was found, create a new one
                 _context.Trace.WriteLine("Creating new credential...");
-                credential = await GenerateCredentialAsync(remoteUri, userName);
+                credential = await GenerateCredentialAsync(remoteUri, userName, service);
                 _context.Trace.WriteLine("Credential created.");
             }
             else
@@ -281,7 +299,8 @@ namespace GitHub
             return Task.CompletedTask;
         }
 
-        internal /* for testing purposes */  async Task<ICredential> GenerateCredentialAsync(Uri remoteUri, string userName)
+        internal /* for testing purposes */  async Task<ICredential> GenerateCredentialAsync(
+            Uri remoteUri, string userName, string service = null)
         {
             ThrowIfDisposed();
 
@@ -295,7 +314,7 @@ namespace GitHub
                     $"or see {Constants.HelpUrls.GcmUnsafeRemotes} about how to allow unsafe remotes.");
             }
 
-            string service = GetServiceName(remoteUri);
+            service ??= GetServiceName(remoteUri);
 
             AuthenticationModes authModes = await GetSupportedAuthenticationModesAsync(remoteUri);
 

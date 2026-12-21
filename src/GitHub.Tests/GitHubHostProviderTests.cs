@@ -113,7 +113,160 @@ namespace GitHub.Tests
             });
 
             var provider = new GitHubHostProvider(new TestCommandContext());
-            Assert.Equal(expectedService, GitHubHostProvider.GetServiceName(request));
+            Assert.Equal(expectedService, provider.GetServiceName(request));
+        }
+
+        [Theory]
+        [InlineData(null, 2, "token-a", 1)]
+        [InlineData("false", 2, "token-a", 1)]
+        [InlineData("true", 1, "token-b", 0)]
+        public async Task GitHubHostProvider_UseHostCache_StoreGetErase(
+            string value, int storedCount, string expectedToken, int remainingCount)
+        {
+            var context = new TestCommandContext();
+            if (value is not null)
+            {
+                context.Git.Configuration.Global["credential.gitHubUseHostCache"] = new[] {value};
+            }
+
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict),
+                Mock.Of<IGitHubAuthentication>(MockBehavior.Strict));
+            var requestA = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/a.git",
+                ["username"] = "alice", ["password"] = "token-a",
+            });
+            var requestB = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/b.git",
+                ["username"] = "alice", ["password"] = "token-b",
+            });
+
+            await provider.StoreCredentialAsync(requestA);
+            await provider.StoreCredentialAsync(requestB);
+            Assert.Equal(storedCount, context.CredentialStore.Count);
+
+            GitResponse response = await provider.GetCredentialAsync(requestA);
+            Assert.Equal("alice", response.Credential.Account);
+            Assert.Equal(expectedToken, response.Credential.Password);
+
+            await provider.EraseCredentialAsync(requestA);
+            Assert.Equal(remainingCount, context.CredentialStore.Count);
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_UseHostCache_EnumeratesSharedAccountsWithOriginalRemote()
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubUseHostCache"] = new[] {"true"};
+            var remoteUri = new Uri("https://github.com/org/a.git");
+            var ghAuthMock = new Mock<IGitHubAuthentication>(MockBehavior.Strict);
+            ghAuthMock.Setup(x => x.SelectAccountAsync(remoteUri, new[] {"alice", "bob"}))
+                .ReturnsAsync("bob");
+            var provider = new GitHubHostProvider(context,
+                Mock.Of<IGitHubRestApi>(MockBehavior.Strict), ghAuthMock.Object);
+            context.CredentialStore.Add("https://github.com", "alice", "token-a");
+            context.CredentialStore.Add("https://github.com", "bob", "token-b");
+
+            var response = await provider.GetCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/a.git",
+            }));
+
+            Assert.Equal("bob", response.Credential.Account);
+            Assert.Equal("token-b", response.Credential.Password);
+            ghAuthMock.VerifyAll();
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("invalid")]
+        public void GitHubHostProvider_UseHostCache_RejectsInvalidBoolean(string value)
+        {
+            var context = new TestCommandContext();
+            context.Environment.Variables[GitHubConstants.EnvironmentVariables.UseHostCache] = value;
+            var provider = new GitHubHostProvider(context);
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+            });
+
+            Assert.Throws<ArgumentException>(() => provider.GetServiceName(request));
+        }
+
+        [Theory]
+        [InlineData("false", "true", null, "https://github.com")]
+        [InlineData("true", "false", null, "https://github.com/org/repo.git")]
+        [InlineData("false", "false", "true", "https://github.com")]
+        [InlineData("true", "true", "false", "https://github.com/org/repo.git")]
+        public void GitHubHostProvider_UseHostCache_RespectsSettingPrecedence(
+            string configuredValue, string scopedValue, string environmentValue, string expectedService)
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubUseHostCache"] = new[] {configuredValue};
+            context.Git.Configuration.Global["credential.https://github.com/org.gitHubUseHostCache"] = new[] {scopedValue};
+            if (environmentValue is not null)
+            {
+                context.Environment.Variables[GitHubConstants.EnvironmentVariables.UseHostCache] = environmentValue;
+            }
+            var provider = new GitHubHostProvider(context);
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+            });
+            context.Settings.RemoteUri = request.GetRemoteUri();
+
+            Assert.Equal(expectedService, provider.GetServiceName(request));
+        }
+
+        [Theory]
+        [InlineData("https", "github.com", "https://github.com")]
+        [InlineData("https", "github.example.com:8443", "https://github.example.com:8443")]
+        [InlineData("http", "github.example.com:8080", "http://github.example.com:8080")]
+        public void GitHubHostProvider_UseHostCache_PreservesAuthority(
+            string protocol, string host, string service)
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubUseHostCache"] = new[] {"true"};
+            var provider = new GitHubHostProvider(context);
+            var request = new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = protocol, ["host"] = host, ["path"] = "org/repo.git",
+            });
+
+            Assert.Equal(service, provider.GetServiceName(request));
+        }
+
+        [Fact]
+        public async Task GitHubHostProvider_UseHostCache_EarlyPatStorageUsesHost()
+        {
+            var context = new TestCommandContext();
+            context.Git.Configuration.Global["credential.gitHubUseHostCache"] = new[] {"true"};
+            var remoteUri = new Uri("https://github.com/org/repo.git");
+            var authMock = new Mock<IGitHubAuthentication>(MockBehavior.Strict);
+            authMock.Setup(x => x.GetAuthenticationAsync(remoteUri, "alice", It.IsAny<AuthenticationModes>()))
+                .ReturnsAsync(new AuthenticationPromptResult(
+                    AuthenticationModes.Basic, new GitCredential("alice", "dummy-password")));
+            var apiMock = new Mock<IGitHubRestApi>(MockBehavior.Strict);
+            apiMock.Setup(x => x.CreatePersonalAccessTokenAsync(
+                    remoteUri, "alice", "dummy-password", null, It.IsAny<IEnumerable<string>>()))
+                .ReturnsAsync(new AuthenticationResult(GitHubAuthenticationResultType.Success, "dummy-pat"));
+            apiMock.Setup(x => x.GetUserInfoAsync(remoteUri, "dummy-pat"))
+                .ReturnsAsync(new GitHubUserInfo {Login = "alice"});
+            var provider = new GitHubHostProvider(context, apiMock.Object, authMock.Object);
+
+            await provider.GetCredentialAsync(new GitRequest(new Dictionary<string, string>
+            {
+                ["protocol"] = "https", ["host"] = "github.com", ["path"] = "org/repo.git",
+                ["username"] = "alice",
+            }));
+
+            Assert.True(context.CredentialStore.TryGet("https://github.com", "alice", out TestCredential credential));
+            Assert.Equal("dummy-pat", credential.Password);
+            Assert.Equal(1, context.CredentialStore.Count);
+            authMock.VerifyAll();
+            apiMock.VerifyAll();
         }
 
 
