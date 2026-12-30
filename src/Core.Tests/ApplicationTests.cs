@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using GitCredentialManager.Tests.Objects;
+using GitCredentialManager.UI;
+using Moq;
 using Xunit;
 
 namespace GitCredentialManager.Tests
@@ -350,6 +353,45 @@ namespace GitCredentialManager.Tests
         }
 
         [Fact]
+        public async Task Application_RunAsync_GitConfigurationReadFails_WritesFatalAndReturnsError()
+        {
+            var context = new BrokenGitContext(CreateGitWithUnreadableConfiguration());
+            using var application = new Application(context);
+
+            int exitCode = await application.RunAsync(new[] {"--version"});
+
+            Assert.Equal(-1, exitCode);
+            Assert.Equal("fatal: config failed [128]", context.Streams.Error.ToString().TrimEnd());
+        }
+
+        [Fact]
+        public async Task Application_RunAsync_GitCannotStart_WritesFatalAndReturnsError()
+        {
+            var git = new Mock<IGit>();
+            git.Setup(x => x.GetConfiguration()).Throws(new Win32Exception(5, "cannot start git"));
+
+            var context = new BrokenGitContext(git.Object);
+            using var application = new Application(context);
+
+            int exitCode = await application.RunAsync(new[] {"--version"});
+
+            Assert.Equal(-1, exitCode);
+            Assert.Equal("fatal: cannot start git", context.Streams.Error.ToString().TrimEnd());
+        }
+
+        [Fact]
+        public async Task HelperApplication_RunAsync_GitConfigurationReadFails_WritesErrorAndReturnsError()
+        {
+            var context = new BrokenGitContext(CreateGitWithUnreadableConfiguration());
+            using var application = new HelperApplication(context);
+
+            int exitCode = await application.RunAsync(new[] {"--version"});
+
+            Assert.Equal(-1, exitCode);
+            Assert.Contains("error=config failed", context.Streams.Out.ToString());
+        }
+
+        [Fact]
         public void Application_ContainsInterrupt_Direct_True()
         {
             Assert.True(Application.ContainsInterrupt(new InterruptedException()));
@@ -395,6 +437,38 @@ namespace GitCredentialManager.Tests
                 new System.Exception("a"),
                 new System.InvalidOperationException("b"));
             Assert.False(Application.ContainsInterrupt(ex));
+        }
+
+        private static IGit CreateGitWithUnreadableConfiguration()
+        {
+            // The error message from Git is null because stderr is not redirected for this command
+            var config = new Mock<IGitConfiguration>();
+            config.Setup(x => x.Enumerate(It.IsAny<GitConfigurationLevel>(), It.IsAny<GitConfigurationEnumerationCallback>()))
+                .Throws(new GitException("config failed", null, 128));
+
+            var git = new Mock<IGit>();
+            git.Setup(x => x.GetConfiguration()).Returns(config.Object);
+
+            return git.Object;
+        }
+
+        /// <summary>
+        /// Command context that uses the real settings and console, with the given Git.
+        /// </summary>
+        private class BrokenGitContext : TestCommandContext, ICommandContext
+        {
+            private readonly ISettings _settings;
+            private readonly IConsoleService _console;
+
+            public BrokenGitContext(IGit git)
+            {
+                _settings = new Settings(Environment, git);
+                _console = new ConsoleService(Streams);
+            }
+
+            ISettings ICommandContext.Settings => _settings;
+
+            IConsoleService ICommandContext.Console => _console;
         }
     }
 }

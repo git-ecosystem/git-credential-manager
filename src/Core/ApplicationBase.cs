@@ -24,7 +24,22 @@ namespace GitCredentialManager
             Context = context;
         }
 
-        public Task<int> RunAsync(string[] args)
+        public async Task<int> RunAsync(string[] args)
+        {
+            try
+            {
+                ApplyStartupSettings();
+                return await RunInternalAsync(args);
+            }
+            catch (Exception ex)
+            {
+                // The command-line parser handles exceptions thrown by commands, but not
+                // those thrown before it is invoked; for example, a failure to read settings.
+                return HandleException(ex);
+            }
+        }
+
+        private void ApplyStartupSettings()
         {
             // Launch debugger
             if (Context.Settings.IsDebuggingEnabled)
@@ -81,11 +96,15 @@ namespace GitCredentialManager
             {
                 AvaloniaUi.Initialize(win32SoftwareRendering: true);
             }
-
-            return RunInternalAsync(args);
         }
 
         protected abstract Task<int> RunInternalAsync(string[] args);
+
+        /// <summary>
+        /// Report an unhandled exception to the user.
+        /// </summary>
+        /// <returns>Exit code for the application.</returns>
+        protected abstract int HandleException(Exception ex);
 
         #region Helpers
 
