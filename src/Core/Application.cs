@@ -148,6 +148,11 @@ namespace GitCredentialManager
 
         private void OnException(Exception ex, InvocationContext invocationContext)
         {
+            invocationContext.ExitCode = HandleException(ex);
+        }
+
+        protected override int HandleException(Exception ex)
+        {
             // A user interrupt (Ctrl+C during an interactive prompt) is not an
             // error: exit quietly with the conventional interrupted code and
             // without the "fatal:" banner. The terminal has already been
@@ -155,8 +160,7 @@ namespace GitCredentialManager
             if (ContainsInterrupt(ex))
             {
                 Context.Trace.WriteLine("Operation interrupted by the user (Ctrl+C).");
-                invocationContext.ExitCode = 130;
-                return;
+                return 130;
             }
 
             if (ex is AggregateException aex)
@@ -168,7 +172,7 @@ namespace GitCredentialManager
                 WriteException(ex);
             }
 
-            invocationContext.ExitCode = -1;
+            return -1;
         }
 
         internal static bool ContainsInterrupt(Exception ex)
@@ -203,7 +207,9 @@ namespace GitCredentialManager
             {
                 case GitException gitEx:
                     Context.Console.WriteFatal($"{gitEx.Message} [{gitEx.ExitCode}]");
-                    Context.Console.WriteLine(gitEx.GitErrorMessage);
+                    // Git writes directly to our stderr unless it was redirected, so there may be no message
+                    if (gitEx.GitErrorMessage is not null)
+                        Context.Console.WriteLine(gitEx.GitErrorMessage);
                     break;
                 case InteropException interopEx:
                     Context.Console.WriteFatal($"{interopEx.Message} [0x{interopEx.ErrorCode:x}]");
@@ -214,8 +220,7 @@ namespace GitCredentialManager
             }
 
             // If tracing is enabled then also print the stack trace to stderr
-            bool printStack = Context.Settings.GetTracingEnabled(out _);
-            if (printStack)
+            if (IsTracingEnabled())
                 Context.Console.WriteLine(ex.StackTrace ?? string.Empty);
 
             // Recurse to print all inner exceptions
@@ -225,6 +230,19 @@ namespace GitCredentialManager
             }
 
             return true;
+        }
+
+        private bool IsTracingEnabled()
+        {
+            try
+            {
+                return Context.Settings.GetTracingEnabled(out _);
+            }
+            catch (Exception)
+            {
+                // Reading this setting may fail in the same way as the error that is being reported
+                return false;
+            }
         }
 
         #region IConfigurableComponent

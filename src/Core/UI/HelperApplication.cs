@@ -40,6 +40,11 @@ namespace GitCredentialManager.UI
 
         private void OnException(Exception ex, InvocationContext invocationContext)
         {
+            invocationContext.ExitCode = HandleException(ex);
+        }
+
+        protected override int HandleException(Exception ex)
+        {
             if (ex is AggregateException aex)
             {
                 aex.Handle(WriteException);
@@ -49,7 +54,7 @@ namespace GitCredentialManager.UI
                 WriteException(ex);
             }
 
-            invocationContext.ExitCode = -1;
+            return -1;
         }
 
         private bool WriteException(Exception ex)
